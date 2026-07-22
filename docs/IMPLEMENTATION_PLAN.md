@@ -112,8 +112,9 @@ The exact manifest is approved during Card 6 planning.
   documented approval. Planned module boundaries are in `TECHNICAL_REF.md`.
 - **Licensing:** project code/assets GPL-3.0-only (`LICENSE`); dependency and
   data-source terms in `THIRD_PARTY_NOTICES.md`, kept separate.
-- **Dependencies:** exact top-level pins in `pyproject.toml` (tested direct pins,
-  not a full transitive lock; the lock decision is Card 7).
+- **Dependencies:** exact top-level pins in `pyproject.toml`; the full resolved
+  runtime closure is pinned in `requirements.lock` (supplied by Card 7 and
+  test-proven equal to the installed closure).
 - **Every card report** includes: issue/design need, fix, files, before/after
   line counts, exact commands/results, untested areas, HI test needed, and docs
   impact.
@@ -137,8 +138,10 @@ settings (`app_name` drives the FastAPI title and health page), and serves
 `GET /health` (JSON with the package-metadata version) and `GET /` (HTML).
 `pyproject.toml` declares `license = "GPL-3.0-only"`; `LICENSE` is the unmodified
 canonical GPL v3. README and TECHNICAL_REF identify GPL-3.0-only.
-THIRD_PARTY_NOTICES lists installed-dependency licenses and records EiBi/Priyom
-as planned, not-yet-bundled sources. `docs/mockups/` holds both approved PNGs
+THIRD_PARTY_NOTICES listed installed-dependency licenses and — accurate at the
+time of Card 0 — recorded EiBi/Priyom as planned, not-yet-bundled sources
+(Card 6 later bundled them as separately licensed data files and the notices
+were updated accordingly). `docs/mockups/` holds both approved PNGs
 marked illustrative. Quality gates pass; the entrypoint serves 200s on
 `0.0.0.0:8073`.
 
@@ -345,7 +348,7 @@ ceased 2026-06-22). No test or code path touches the network; the fetcher is
 injected in tests. Browser responsive/keyboard checks remain the manual HI pass
 (headless Chromium still tooling-blocked, not retried).
 
-### Card 7 — Native service, documentation, and final QA — PLANNED
+### Card 7 — Native service, documentation, and final QA — COMPLETE (software; reboot/LAN/HI checks pending)
 
 Scope: user-level `swler-rigctld.service` and `swler.service`; safe native
 install/uninstall/check scripts; config validation; boot guidance; docs. Scripts
@@ -355,6 +358,41 @@ data, or expose/publicly configure the service.
 Accept: restart/reboot survival; missing radio/audio handled; LAN/Tailscale
 reachability; backup/restore; regression; dead-code sweep; docs/notices/license
 review; file-size audit.
+
+Validation run (2026-07-22, post-RA review): 315 tests pass. Unit templates
+render rigctld loopback-only with the exact approved parameters (model 3073,
+19200, PTT NONE, no `--vfo`, the stable by-id device as deterministic default,
+`--device` override, absent device tolerated with a warning) and `UMask=0077`
+on both units; SWLer `Wants=` rigctld, never `Requires=`, and pins
+`Environment=XDG_CONFIG_HOME/XDG_DATA_HOME` to the installer-validated values
+so the systemd runtime uses exactly the config and database install/check saw.
+`install.sh` prepares files and reloads the user manager only — enable/start,
+linger, and dialout are printed manual steps with expected results; config.toml
+is created 700/600 only when absent and never overwritten; paths (including
+the XDG base directories) are strictly validated and rendered by literal
+substitution; units are staged in `mktemp -d` under final names, verified with
+`systemd-analyze --user verify` when available (absence is a documented skip),
+then atomically replaced before the single daemon-reload — a verify failure
+leaves pre-existing units byte-identical and never reloads; native setup is
+refused unless `rigctld_host` is exactly 127.0.0.1 and the resolved `db_path`
+is absolute. `uninstall.sh` removes only its two unit files (bus-less
+operation degrades to warnings) and always keeps config/data; its printed
+backup/cleanup commands are `printf %q`-quoted and destructive commands appear
+only for absolute resolved paths. `check.sh` is read-only, reads configured
+host/ports/db_path through the app's own loader, FAILs on rigctld_host
+mismatch (with the unit installed) and on a relative db_path, WARNs on
+group/other-readable config permissions, probes `/health` local-only with
+`curl --noproxy '*'` (127.0.0.1 for IPv4/any binds, `[::1]` for IPv6 binds,
+manual URL otherwise), and reports device presence separately. All proven by
+hermetic sandbox tests (stubbed systemctl/tools, restricted symlink-farm PATH,
+call-log safety assertions, fingerprint no-write proof) with no user bus,
+hardware, or network. `requirements.lock` pins the resolved runtime closure
+and is test-proven exactly equal to the installed recursive closure, with
+THIRD_PARTY_NOTICES coverage of every closure package also test-enforced.
+`__main__` exits 2 with one readable line on invalid config. LICENSE proven
+byte-identical (sha256) to the canonical GPL-3 text in
+`/usr/share/common-licenses/GPL-3`. Reboot survival, real LAN/Tailscale
+reachability, audio audibility, and browser checks remain the manual HI pass.
 
 ## 10. Downstream Claude (DA) planning prompt convention
 
@@ -399,9 +437,9 @@ End-to-end checks HI runs to accept v1:
 
 ## 13. Current status
 
-Cards 0–5 committed (`7da92e9`, `ab8faf3`, `b1b7a41`, `c650320`, `933764e`,
-`995191a`). Card 6 complete in software, awaiting RA code review plus the
-responsive/manual browser checks (headless Chromium automation remains
-tooling-blocked); audible HI/browser playback from Card 3 also remains for
-final HI acceptance. Card 7 planned with the scope and acceptance above.
-Working on branch `main`; no commits by the DA; no push to any remote.
+Cards 0–6 committed (`7da92e9`, `ab8faf3`, `b1b7a41`, `c650320`, `933764e`,
+`995191a`, `eed55ac`). Cards 0–7 are complete in software and accepted after
+RA review; the manual HI pass remains pending: reboot survival, LAN/Tailscale
+reachability, audible playback, and the responsive/keyboard browser checks
+(headless Chromium automation remains tooling-blocked, not retried). Working
+on branch `main`; no commits by the DA; no push to any remote.

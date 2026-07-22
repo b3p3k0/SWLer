@@ -27,8 +27,18 @@ licenses and data-source terms are in
 
 ## Install
 
+To run the service with the exact tested dependency versions:
+
 ```
 python3.14 -m venv .venv
+.venv/bin/pip install -r requirements.lock
+.venv/bin/pip install -e . --no-deps
+```
+
+For development (adds test/lint/type-check tooling, resolves dependencies
+freshly):
+
+```
 .venv/bin/pip install -e ".[dev]"
 ```
 
@@ -47,6 +57,60 @@ network. `http://<this-machine>:8073/health` returns `{"status": "ok",
 
 The server binds all interfaces by default and has no authentication. Keep it on
 a trusted LAN or a Tailscale network.
+
+## Run as a service (systemd)
+
+```
+scripts/install.sh            # or: scripts/install.sh --device /dev/serial/by-id/...
+```
+
+The installer renders two user-level units (`swler-rigctld.service`,
+`swler.service`) into `~/.config/systemd/user/`, creates
+`~/.config/swler/config.toml` from the example **only if absent** (never
+overwritten), and reloads the user manager. It deliberately stops there:
+enabling/starting, serial-group membership, and boot lingering are manual steps
+it prints with the exact commands and expected results —
+
+```
+systemctl --user enable --now swler-rigctld.service swler.service
+loginctl enable-linger $USER      # services survive logout / start at boot
+sudo usermod -a -G dialout $USER  # only if not already in the group
+```
+
+The scripts never run sudo, install packages, enable linger, overwrite config,
+or delete data. rigctld is loopback-only (`-T 127.0.0.1`), PTT-disabled, and
+retried every 10 s while the radio is unplugged — install works without the
+radio connected. The native service requires `rigctld_host = "127.0.0.1"` and
+an absolute (or `~/...`) `db_path` in the config; the installer refuses
+otherwise and explains why. `scripts/check.sh` is a read-only health check (config, tools,
+device, permissions, units, local reachability) that prints the manual LAN and
+Tailscale verification commands and never probes beyond this machine.
+
+## Backup and restore
+
+The catalog lives in one SQLite file (default
+`~/.local/share/swler/swler.db`; `scripts/check.sh` prints the actual resolved
+path). Backup is safe while the service runs:
+
+```
+sqlite3 ~/.local/share/swler/swler.db ".backup '/path/to/swler-backup.db'"
+cp ~/.config/swler/config.toml /path/to/config-backup.toml
+```
+
+Restore with the service stopped:
+
+```
+systemctl --user stop swler.service
+cp /path/to/swler-backup.db ~/.local/share/swler/swler.db
+rm -f ~/.local/share/swler/swler.db-wal ~/.local/share/swler/swler.db-shm
+systemctl --user start swler.service
+```
+
+## Uninstall
+
+`scripts/uninstall.sh` stops and disables the services and removes only the two
+unit files. Configuration and the catalog are always kept; the script prints
+the exact (clearly labeled, manual-only) commands if you also want them gone.
 
 ## Configuration
 
@@ -133,6 +197,25 @@ fetches the current EiBi season file on demand and updates the source-backed
 records — it never runs automatically and never overwrites your custom
 stations, notes, tags, hidden flags, or detached records. Set `seed_catalog =
 false` in the config to disable first-run seeding.
+
+## Troubleshooting
+
+Run `scripts/check.sh` first — every line is PASS/WARN/FAIL with the fix
+spelled out. Service logs: `journalctl --user -u swler.service` and
+`journalctl --user -u swler-rigctld.service`. An invalid `config.toml` makes
+`swler` exit with a one-line `swler: invalid configuration: ...` message
+(exit code 2).
+
+## Known limitations
+
+- No authentication or HTTPS — trusted LAN or Tailscale only, by design.
+- The EiBi refresh uses plain HTTP (the host's TLS certificate is expired);
+  it is manual-only and any failure changes nothing.
+- One shared receiver: the latest tune wins across all devices.
+- rigctld restarts every 10 s while the radio is unplugged or powered off —
+  intended retry behavior, not a fault.
+- Services start at boot only after `loginctl enable-linger` (printed by the
+  installer).
 
 ## Development
 

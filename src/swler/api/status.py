@@ -1,9 +1,9 @@
 """GET /api/status — the stable status envelope.
 
-Top-level keys are fixed now so later cards extend values, never the shape:
-``radio`` (live state), ``audio`` (null until Card 3), ``catalog`` (ready flag
-plus visible station/channel counts), ``last_refresh`` (latest sync-run summary
-or null; reading it never triggers a refresh).
+Top-level keys are fixed: future versions extend values, never the shape.
+``radio`` (live state), ``audio`` (the audio service state object),
+``catalog`` (ready flag plus visible station/channel counts), ``last_refresh``
+(latest sync-run summary or null; reading it never triggers a refresh).
 """
 
 from __future__ import annotations

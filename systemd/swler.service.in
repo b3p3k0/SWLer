@@ -1,0 +1,24 @@
+# User-level SWLer web app. Rendered by scripts/install.sh: @VENV@ is the
+# absolute path of the project virtualenv; @CONFIG_HOME@ and @DATA_HOME@ pin
+# the XDG base directories the installer validated against, so the service
+# always runs with exactly the config and database the installer and check.sh
+# saw — even when the user manager's environment differs from the shell's.
+# Wants= (not Requires=) rigctld: SWLer keeps running and reports
+# connected:false while the radio is away. UMask=0077 keeps newly created
+# config/catalog/runtime files private.
+
+[Unit]
+Description=SWLer receive-only shortwave web app
+Wants=swler-rigctld.service
+After=swler-rigctld.service
+
+[Service]
+Environment=XDG_CONFIG_HOME=@CONFIG_HOME@
+Environment=XDG_DATA_HOME=@DATA_HOME@
+ExecStart=@VENV@/bin/swler
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=default.target

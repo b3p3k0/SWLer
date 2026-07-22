@@ -1,9 +1,8 @@
 # SWLer Technical Reference
 
 This document covers architecture, configuration, protocols, data-model
-direction, safety, testing, operations, and licensing. Sections describing
-later-card work are marked **Planned** — that code does not exist yet, and this
-reference will grow as cards land.
+direction, safety, testing, operations, and licensing. It describes the
+shipped v1 build; nothing here is planned-but-absent.
 
 ## Overview
 
@@ -14,9 +13,9 @@ LAN or Tailscale network.
 The current build has the scaffold (Card 0), the SQLite catalog (Card 1),
 receive-only radio integration with the HTTP API surface (Card 2), near-live
 receive-audio streaming through one supervised FFmpeg encoder (Card 3), the
-responsive Listen web interface (Card 4), station management (Card 5), and the
-seed catalog plus manual EiBi refresh (Card 6). The native service and final QA
-arrive in Card 7.
+responsive Listen web interface (Card 4), station management (Card 5), the
+seed catalog plus manual EiBi refresh (Card 6), and the user-level systemd
+services with install/uninstall/check scripts (Card 7).
 
 ## Architecture
 
@@ -190,8 +189,8 @@ ownership — including request cancellation — unregisters the listener.
 
 Served by the app itself; no auth, no CORS, trusted LAN/Tailscale only.
 
-**`GET /api/status`** — stable envelope; later cards extend values, never the
-shape:
+**`GET /api/status`** — stable envelope; future versions may extend values,
+never the shape:
 
 ```json
 {
@@ -216,9 +215,9 @@ recent sync run; reading it never triggers a refresh.
 
 **`GET /api/events`** — server-sent events (`text/event-stream`). Named JSON
 events: `status` (radio state; also the initial frame on connect), `tuning`
-(`tuned` with requested/readback/verified, or `superseded`), and `audio`
-(the audio state object, including listener-count changes); the name `catalog`
-is reserved for later cards. Heartbeat comment every 15 s. Slow subscribers
+(`tuned` with requested/readback/verified, or `superseded`), `audio`
+(the audio state object, including listener-count changes), and `catalog`
+(published after a successful EiBi refresh). Heartbeat comment every 15 s. Slow subscribers
 drop their oldest queued events; disconnecting always unsubscribes.
 
 **`GET /api/audio/stream`** — near-live receive audio, `audio/mpeg`, headers
@@ -496,6 +495,18 @@ Tests mirror the package under `tests/`:
   (`test_ui.py`); the stations projection incl. visibility filtering and
   tri-state `on_air` (`test_stations_api.py`). Browser JavaScript has no Node
   test rig by design; it is kept small and validated by manual browser checks.
+- `tests/deploy/` — deterministic service/script tests needing no user
+  systemd bus, hardware, or network: unit-template content contracts
+  (receive-only flags, loopback, `UMask`, restart policy, token coverage) and
+  `bash -n` syntax (`test_units.py`); install/uninstall/check driven inside a
+  hermetic sandbox — fake repo, stub `systemctl`/`systemd-analyze`/`id`/tools
+  logging every call, PATH restricted to a symlink farm so no host binary can
+  leak — proving rendering, XDG handling, config preservation and private
+  modes, unsafe-path rejection, absent-device tolerance, the no-sudo/no-apt/
+  no-enable/no-start safety contract, bus-less degradation, data preservation,
+  and check.sh's read-only fingerprint (`test_install.py`,
+  `test_uninstall.py`, `test_check.py`); lock hygiene (`test_lock.py`); and
+  `_config_dump.py` under the real interpreter (`test_config_dump.py`).
 - `tests/audio/` — fake encoder subprocesses (steady, burst-exit, stderr
   spammer, SIGTERM-ignorer, silent) driving the supervisor: start-on-first-
   listener, newest-data bounds, listener limit, idle stop and its races,
@@ -526,14 +537,86 @@ python3.14 -m venv .venv
 .venv/bin/swler
 ```
 
-Dependency versions are pinned as exact top-level versions in `pyproject.toml`.
-These are tested direct pins, not a full transitive lock. A deliberate
-production lock (and a native service unit) is deferred to Card 7.
+Dependency versions are pinned as exact top-level versions in `pyproject.toml`;
+`requirements.lock` holds the full resolved runtime closure (fastapi, uvicorn,
+pydantic, jinja2 plus transitive dependencies) as installed and tested. It is
+generated offline from the venv by walking `importlib.metadata` requirements
+from the four roots and contains only strict `name==version` pins — no
+editable installs, local file URLs, or machine paths (enforced by
+`tests/deploy/test_lock.py`).
 
 Audio streaming requires the system `ffmpeg` binary (8.x verified) built with
 `libmp3lame` and `libpulse`, and a running user-session PipeWire/Pulse. The
 capture source name is discovered with `pactl list sources short` and set as
 `audio_source`.
+
+**Native service.** Two user-level systemd units, rendered from
+`systemd/*.service.in` by `scripts/install.sh` into
+`$XDG_CONFIG_HOME/systemd/user/` (default `~/.config/systemd/user/`):
+
+- `swler-rigctld.service` — `rigctld -m 3073 -r <device> -s 19200 -P NONE
+  -T 127.0.0.1 -t <rigctld_port>`. Loopback only; no `--vfo` (vfo mode changes
+  the reply framing SWLer parses); `Restart=on-failure` + `RestartSec=10`
+  keeps retrying while the radio is unplugged and recovers on replug without
+  tripping systemd's start rate limit.
+- `swler.service` — `<venv>/bin/swler`; `Wants=`/`After=` rigctld (not
+  `Requires=`: SWLer keeps running and reports `connected: false` while
+  rigctld is down); `Restart=on-failure`, `RestartSec=5`. The unit pins
+  `Environment=XDG_CONFIG_HOME=...` and `Environment=XDG_DATA_HOME=...` to
+  the values the installer validated, so the systemd runtime always uses
+  exactly the config and database that install.sh and check.sh saw — even
+  when the user manager's environment differs from the installing shell's.
+  Both units carry `UMask=0077` so config, catalog, and runtime files are
+  created private.
+
+`install.sh` only prepares files and reloads the user manager: it validates
+the config with the app's own loader (via `scripts/_config_dump.py`, which is
+also how the scripts honor `XDG_CONFIG_HOME`/`XDG_DATA_HOME` and a custom
+`db_path` exactly as the app does), renders the units with strict path
+validation (absolute, `A-Za-z0-9._/:@+-` only — the XDG base directories are
+held to the same contract because they are baked into the unit; anything
+needing shell or systemd quoting fails with a clear message; substitution is
+literal bash string replacement, never `sed` on user input), and prints —
+never runs — the enable/start, `loginctl enable-linger`, and `dialout` group
+commands with their expected results. Two native-service restrictions are
+enforced up front: `rigctld_host` must be exactly `127.0.0.1` (the native
+rigctld unit listens on loopback only — any other value would make the app
+talk past the installed service), and the resolved `db_path` must be absolute
+(a relative path is unstable under systemd's undefined working directory; use
+an absolute path or `~/...`, which the app expands — the installer never
+resolves it against its own cwd). Units are rendered under their exact final
+names into a `mktemp -d` staging directory (trap-cleaned), verified there
+with `systemd-analyze --user verify` when available (absence is a documented
+skip), and only then copied into the unit directory and flipped over by an
+atomic same-directory rename before the single `daemon-reload` — a verify
+failure leaves any pre-existing units byte-identical and never reloads the
+manager. The known stable IC-7300 by-id device path is the default;
+`--device` overrides it, and an absent device is a warning, not an error
+(systemd retries). It creates `config.toml` from the example only when
+absent (directory mode 700, file mode 600). `uninstall.sh` removes only its
+two unit files (bus unavailability is a warning) and keeps config and data
+always; the manual backup/deletion commands it prints are `printf %q`-quoted
+so paths with spaces or quotes cannot break a pasted command, and destructive
+commands are printed only for absolute resolved paths (otherwise a prominent
+warning replaces them). `check.sh` is a strictly read-only doctor:
+venv/Python 3.14, config validity and permissions (WARN when `config.toml`
+is group/other-readable; nothing is ever changed), resolved db path
+(relative → FAIL), `rigctld_host` agreement with the installed loopback unit
+(mismatch → FAIL when installed, WARN otherwise), tools
+(rigctld/ffmpeg/sqlite3), device presence, `dialout` membership, unit
+install/activity, lingering, listening port, and a local-only `/health`
+probe with `curl --noproxy '*'` — `127.0.0.1` for IPv4/any/localhost binds,
+`http://[::1]:...` for IPv6 loopback/any binds, and any other configured
+host is reported as a manual URL and never probed — plus manual
+LAN/Tailscale verification commands.
+
+**Backup/restore.** The catalog is one SQLite file (WAL mode). Live-safe
+backup with `sqlite3 <db> ".backup '<dest>'"` plus a copy of `config.toml`;
+restore with the service stopped, replacing the DB file and removing stale
+`-wal`/`-shm` siblings before starting again. `journalctl --user -u
+swler.service` (and `-u swler-rigctld.service`) holds the logs; an invalid
+config makes `swler` exit code 2 with a single `swler: invalid
+configuration: ...` line.
 
 ## Licensing
 

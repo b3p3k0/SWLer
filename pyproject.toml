@@ -9,8 +9,8 @@ description = "Receive-only shortwave-listening web app for the IC-7300."
 requires-python = ">=3.14"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
-# Exact tested top-level pins. These are direct top-level versions, not a full
-# transitive lock; a deliberate production lock is deferred to Card 7.
+# Exact tested top-level pins; requirements.lock holds the full resolved
+# runtime closure as installed and tested.
 dependencies = [
     "fastapi==0.139.2",
     "uvicorn==0.51.0",

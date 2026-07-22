@@ -21,7 +21,8 @@ Concise notes from finished work so later cards don't re-solve the same things.
 - **Pin after a clean install, then reinstall.** Resolve dependencies once,
   write exact top-level pins into `pyproject.toml`, then reinstall so the tested
   environment actually uses the pins. These are direct top-level pins, not a
-  full transitive lock — that decision is deferred to Card 7.
+  full transitive lock — Card 7 later fulfilled that with `requirements.lock`,
+  the resolved runtime closure, test-proven equal to the installed environment.
 - **Known warning:** FastAPI's `TestClient` emits a Starlette deprecation
   warning that `httpx` with the test client is deprecated in favor of `httpx2`.
   Tests pass; revisit if a future Starlette drops `httpx` support.

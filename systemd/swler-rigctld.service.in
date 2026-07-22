@@ -1,0 +1,17 @@
+# User-level rigctld for SWLer — IC-7300, receive-only, loopback only.
+# Rendered by scripts/install.sh: @RIGCTLD@, @DEVICE@, @RIGCTLD_PORT@ are
+# replaced with validated values. -P NONE disables PTT; there is no --vfo
+# (vfo mode changes the reply framing SWLer parses); -T 127.0.0.1 means
+# rigctld is never reachable from the network.
+
+[Unit]
+Description=rigctld for SWLer (IC-7300, receive-only)
+
+[Service]
+ExecStart=@RIGCTLD@ -m 3073 -r @DEVICE@ -s 19200 -P NONE -T 127.0.0.1 -t @RIGCTLD_PORT@
+Restart=on-failure
+RestartSec=10
+UMask=0077
+
+[Install]
+WantedBy=default.target

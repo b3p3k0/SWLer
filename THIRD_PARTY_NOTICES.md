@@ -8,7 +8,9 @@ own code.
 ## Software dependencies
 
 Licenses read from the installed package metadata in this environment
-(Python 3.14, exact versions pinned in `pyproject.toml`).
+(Python 3.14). Exact versions of the **direct** dependencies are pinned in
+`pyproject.toml`; the **full resolved runtime closure** (direct plus
+transitive) is pinned in `requirements.lock`.
 
 ### Direct runtime dependencies
 
@@ -33,13 +35,18 @@ Licenses read from the installed package metadata in this environment
 
 Pulled in by the packages above, as resolved in this environment. This list
 reflects the current resolution and is not guaranteed exhaustive across future
-resolutions. Most are permissive (MIT / BSD / PSF), with one exception noted
-below.
+resolutions. Most are permissive (MIT / BSD / PSF), apart from the
+weak-copyleft exceptions noted below.
 
-**`certifi` is MPL-2.0**, a weak (file-level) copyleft license — not a permissive
-license. It is used unmodified as an installed dependency; MPL-2.0's source
-obligations attach per-file to modifications of certifi itself, which SWLer does
-not make. Flagged here so it is not mistaken for a permissive license.
+**`certifi` and `pathspec` are MPL-2.0**, a weak (file-level) copyleft license —
+not a permissive license. Both are used unmodified as installed dependencies;
+MPL-2.0's source obligations attach per-file to modifications of those packages
+themselves, which SWLer does not make. Flagged here so they are not mistaken
+for permissively licensed.
+
+Runtime (the full resolved runtime closure is pinned in `requirements.lock`;
+`tests/deploy/test_lock.py` proves the lock equals the installed closure and
+that every runtime package is listed here):
 
 | Package | Version | License |
 | --- | --- | --- |
@@ -47,15 +54,28 @@ not make. Flagged here so it is not mistaken for a permissive license.
 | pydantic-core | 2.46.4 | MIT |
 | markupsafe | 3.0.3 | BSD-3-Clause |
 | idna | 3.18 | BSD-3-Clause |
-| certifi | 2026.7.22 | MPL-2.0 |
 | typing-extensions | 4.16.0 | PSF-2.0 |
+| typing-inspection | 0.4.2 | MIT |
 | annotated-types | 0.7.0 | MIT |
-| httpcore | 1.0.9 | BSD-3-Clause |
+| annotated-doc | 0.0.4 | MIT |
 | h11 | 0.16.0 | MIT |
 | click | 8.4.2 | BSD-3-Clause |
+
+Development only (test/lint/type-check tooling; not part of the running
+service):
+
+| Package | Version | License |
+| --- | --- | --- |
+| certifi | 2026.7.22 | MPL-2.0 |
+| httpcore | 1.0.9 | BSD-3-Clause |
 | iniconfig | 2.3.0 | MIT |
 | pluggy | 1.6.0 | MIT |
 | pygments | 2.20.0 | BSD-2-Clause |
+| ast-serialize | 0.6.0 | MIT |
+| librt | 0.13.0 | MIT |
+| mypy-extensions | 1.1.0 | MIT |
+| packaging | 26.2 | Apache-2.0 OR BSD-2-Clause |
+| pathspec | 1.1.1 | MPL-2.0 |
 
 ## External runtime tools
 

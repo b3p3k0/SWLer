@@ -17,7 +17,7 @@ MODE_PASSBAND_HZ = {"AM": 6000, "USB": 2400, "LSB": 2400, "CW": 500}
 
 SOURCES = ("user", "eibi", "priyom")
 
-# The approved station category vocabulary (fixed until later cards revise it).
+# The approved station category vocabulary (fixed in v1).
 CATEGORY_TAGS = (
     "International",
     "Music",

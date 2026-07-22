@@ -1,3 +1,4 @@
+import pytest
 from fastapi import FastAPI
 
 import swler.__main__ as entry
@@ -26,3 +27,16 @@ def test_main_passes_settings_to_uvicorn(monkeypatch, tmp_path):
     assert captured["host"] == "127.0.0.1"
     assert captured["port"] == 9100
     assert captured["log_level"] == "warning"
+
+
+def test_main_exits_2_with_message_on_invalid_config(monkeypatch, tmp_path, capsys):
+    config_dir = tmp_path / "swler"
+    config_dir.mkdir()
+    (config_dir / "config.toml").write_text("port = 99999\n")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    with pytest.raises(SystemExit) as excinfo:
+        entry.main()
+    assert excinfo.value.code == 2
+    err = capsys.readouterr().err
+    assert err.startswith("swler: invalid configuration:")  # no traceback
+    assert "port" in err
