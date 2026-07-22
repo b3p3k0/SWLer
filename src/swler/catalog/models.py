@@ -17,6 +17,18 @@ MODE_PASSBAND_HZ = {"AM": 6000, "USB": 2400, "LSB": 2400, "CW": 500}
 
 SOURCES = ("user", "eibi", "priyom")
 
+# The approved station category vocabulary (fixed until later cards revise it).
+CATEGORY_TAGS = (
+    "International",
+    "Music",
+    "Religious",
+    "Time signals",
+    "Numbers",
+    "Utilities",
+    "Pirates",
+    "Aviation",
+)
+
 # Day-of-week bitmask: bit 0 = Monday ... bit 6 = Sunday (matches date.weekday()).
 DAILY_MASK = 0b1111111  # 127
 WEEKDAYS_MASK = 0b0011111  # Monday–Friday

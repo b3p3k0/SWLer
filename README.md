@@ -4,15 +4,14 @@ A receive-only shortwave-listening web app for the Icom IC-7300. You run it on
 the machine connected to the radio, then open it from a browser on your LAN or
 Tailscale network.
 
-The current build serves the responsive Listen web interface, creates and
-manages the station-catalog database (stations, channels, schedules, tags) on
-first run, controls the radio **receive-only** through an external `rigctld`
-(live status, server-sent events, tuning), and streams the radio's **receive
-audio** as near-live MP3 over HTTP. **Not supported yet:** adding or editing
-stations in the catalog — station management and the seed catalog arrive in
-later cards, so the station list starts empty. The only radio operations that
-exist are get/set receive frequency and mode/passband; there is no transmit
-path of any kind, and nothing is ever recorded.
+The current build serves the responsive Listen and Stations web interface,
+creates and manages the station-catalog database (stations, channels, schedules,
+tags) on first run, controls the radio **receive-only** through an external
+`rigctld` (live status, server-sent events, tuning), and streams the radio's
+**receive audio** as near-live MP3 over HTTP. The catalog starts empty; the
+seed catalog and source refresh arrive in a later card. The only radio
+operations that exist are get/set receive frequency and mode/passband; there is
+no transmit path of any kind, and nothing is ever recorded.
 
 ## License
 
@@ -101,8 +100,11 @@ The API (same host/port as the web app):
   source — find it with `pactl list sources short`. Encoding starts with the
   first listener and stops ~10 s after the last (max 5). Volume is your
   player's control; the server never records.
-- `GET /api/stations` — read-only station list with a per-channel on-air flag,
-  used by the web interface.
+- `GET /api/stations` — station list with a per-channel on-air flag and
+  server-side `q`/`tag`/`hidden`/`on_air` filters, used by the web interface.
+- `POST /api/stations`, `PATCH`/`DELETE /api/stations/{id}`,
+  `POST /api/stations/{id}/restore` — station management (create, edit,
+  delete-or-hide, restore); JSON, same-origin only.
 
 ## The web interface
 
@@ -111,9 +113,15 @@ tuned to, an explicit **Listen** button for audio (volume is local to your
 device), cards for cataloged stations currently on the air with one-tap Tune,
 search and category filters, and manual AM/USB/LSB/CW tuning. Desktop uses top
 navigation; phones get a bottom Listen/Stations/Settings bar. Everything
-updates live; tuning from any device is reflected on all of them. The catalog
-starts empty — station seeds arrive in a later update, so use manual tuning
-until then.
+updates live; tuning from any device is reflected on all of them.
+
+The Stations tab manages the catalog: add a station with one or more channels
+and optional UTC schedules, edit it, add category tags and notes, hide or
+restore records, and permanently delete your own custom stations (with
+confirmation). Records that came from a catalog source can be hidden but not
+deleted, and editing their identity, frequency, or mode detaches them so a
+future source refresh won't overwrite your changes. The catalog starts empty —
+add stations here or use manual tuning until the seed catalog lands.
 
 ## Development
 

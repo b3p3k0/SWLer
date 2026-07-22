@@ -61,6 +61,27 @@ def test_list_excludes_hidden(conn):
     assert len(repo.list_for_channel(channel.id, include_hidden=True)) == 2
 
 
+def test_update_user_fields_only_touches_user_schedules(conn):
+    channel = _channel(conn)
+    repo = ScheduleRepository(conn)
+    user = repo.add(channel.id, DAILY_MASK, 0, 600)
+    assert repo.update_user_fields(
+        user.id, days_mask=31, start_min=60, end_min=120,
+        valid_from="2026-01-01", valid_to=None,
+    ) is True
+    updated = repo.get(user.id)
+    assert updated.id == user.id  # id stable
+    assert updated.days_mask == 31
+    assert updated.start_min == 60
+    assert updated.valid_from == "2026-01-01"
+    # A source-owned schedule is never touched by this method.
+    source = repo.add(channel.id, DAILY_MASK, 0, 600, source_key="k")
+    assert repo.update_user_fields(
+        source.id, days_mask=1, start_min=0, end_min=60, valid_from=None, valid_to=None
+    ) is False
+    assert repo.get(source.id).days_mask == DAILY_MASK
+
+
 def test_get_by_source_key(conn):
     _, channel = _source_channel(conn)
     repo = ScheduleRepository(conn)

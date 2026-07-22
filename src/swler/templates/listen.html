@@ -89,11 +89,27 @@
   </section>
 
   <section id="view-stations" class="view" aria-label="Stations" hidden>
-    <h2>Stations</h2>
-    <p class="placeholder">
-      Station management arrives in a later update. Stations currently on the
-      air appear on the Listen tab.
-    </p>
+    <div class="stations-head">
+      <h2>Stations</h2>
+      <button id="btn-add-station" class="tune-btn">Add station</button>
+    </div>
+    <div class="stations-controls">
+      <input id="stations-search" type="search"
+             placeholder="Search stations or frequencies"
+             aria-label="Search stations">
+      <label class="show-hidden">
+        <input type="checkbox" id="show-hidden"> Show hidden
+      </label>
+    </div>
+    <div class="chips" role="group" aria-label="Filter stations by category">
+      <button class="mchip" data-tag="" aria-pressed="true">All</button>
+      {% for tag in category_tags %}
+      <button class="mchip" data-tag="{{ tag }}" aria-pressed="false">{{ tag }}</button>
+      {% endfor %}
+    </div>
+    <p id="stations-status" class="tune-status" role="status" aria-live="polite"></p>
+    <div id="stations-list" class="stations-list"></div>
+    <p id="stations-empty" class="empty" hidden></p>
   </section>
 
   <section id="view-settings" class="view" aria-label="Settings" hidden>
@@ -134,6 +150,100 @@
     <p class="card-schedule"></p>
   </article>
 </template>
+
+<template id="tpl-station-row">
+  <article class="station-row">
+    <div class="station-info">
+      <p class="station-name"></p>
+      <p class="station-sub"></p>
+      <div class="station-badges"></div>
+    </div>
+    <div class="station-actions">
+      <button type="button" class="btn-edit">Edit</button>
+      <button type="button" class="btn-hide"></button>
+      <button type="button" class="btn-delete">Delete</button>
+    </div>
+  </article>
+</template>
+
+<template id="tpl-channel-editor">
+  <fieldset class="channel-editor" data-channel-id="">
+    <legend>Channel</legend>
+    <p class="ce-source-note" hidden>
+      From catalog source — editing frequency, mode, or label detaches this
+      station from future catalog updates.
+    </p>
+    <div class="ce-row">
+      <label>Frequency (MHz)
+        <input class="ce-freq" inputmode="decimal" autocomplete="off"></label>
+      <label>Mode
+        <select class="ce-mode">
+          <option>AM</option><option>USB</option><option>LSB</option><option>CW</option>
+        </select></label>
+      <label>Label <input class="ce-label" autocomplete="off"></label>
+      <label class="ce-hidden-wrap"><input type="checkbox" class="ce-hidden"> Hidden</label>
+      <button type="button" class="ce-remove">Remove channel</button>
+    </div>
+    <div class="schedules-editor"></div>
+    <button type="button" class="ce-add-schedule">Add schedule</button>
+  </fieldset>
+</template>
+
+<template id="tpl-schedule-editor">
+  <div class="schedule-editor" data-schedule-id="">
+    <p class="se-source-note" hidden>From catalog source — hide only.</p>
+    <div class="se-days" role="group" aria-label="Days"></div>
+    <div class="se-row">
+      <label>Start (HHMM) <input class="se-start" inputmode="numeric"></label>
+      <label>End (HHMM) <input class="se-end" inputmode="numeric"></label>
+      <label>From <input class="se-from" placeholder="YYYY-MM-DD"></label>
+      <label>To <input class="se-to" placeholder="YYYY-MM-DD"></label>
+      <label class="se-hidden-wrap"><input type="checkbox" class="se-hidden"> Hidden</label>
+      <button type="button" class="se-remove">Remove</button>
+    </div>
+  </div>
+</template>
+
+<dialog id="station-dialog" class="dialog" aria-labelledby="dialog-title">
+  <form id="station-form">
+    <h3 id="dialog-title">Add station</h3>
+    <p id="station-source-note" class="ce-source-note" hidden>
+      From catalog source — editing the name or country detaches this station
+      from future catalog updates.
+    </p>
+    <label>Name <input id="f-name" name="name" required autocomplete="off"></label>
+    <label>Country <input id="f-country" name="country" autocomplete="off"></label>
+    <label>Notes <textarea id="f-notes" name="notes" rows="2"></textarea></label>
+    <fieldset>
+      <legend>Tags</legend>
+      <div id="tag-checks" class="tag-checks">
+        {% for tag in category_tags %}
+        <label><input type="checkbox" class="tag-check" value="{{ tag }}"> {{ tag }}</label>
+        {% endfor %}
+      </div>
+      <div id="source-tags" class="source-tags" hidden></div>
+    </fieldset>
+    <fieldset>
+      <legend>Channels</legend>
+      <div id="channels-editor"></div>
+      <button type="button" id="add-channel">Add channel</button>
+    </fieldset>
+    <p id="form-error" class="tune-status err" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" id="dialog-cancel">Cancel</button>
+      <button type="submit" id="dialog-save" class="tune-btn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
+  <h3 id="confirm-title">Delete station</h3>
+  <p id="confirm-text"></p>
+  <div class="dialog-actions">
+    <button type="button" id="confirm-cancel">Cancel</button>
+    <button type="button" id="confirm-ok" class="tune-btn danger">Delete</button>
+  </div>
+</dialog>
 
 </body>
 </html>

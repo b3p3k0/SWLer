@@ -49,6 +49,22 @@ def test_delete_custom_hard_deletes(conn):
     assert repo.get(station.id) is None
 
 
+def test_set_country_detaches_source_station(conn):
+    repo = StationRepository(conn)
+    source = repo.create("Src", "eibi", source_key="k", country="A")
+    repo.set_country(source.id, "B")
+    got = repo.get(source.id)
+    assert got.country == "B"
+    assert got.detached is True
+
+
+def test_set_country_does_not_detach_custom(conn):
+    repo = StationRepository(conn)
+    custom = repo.create("Mine", "user", country="A")
+    repo.set_country(custom.id, "B")
+    assert repo.get(custom.id).detached is False
+
+
 def test_update_source_fields_noop_for_custom_station(conn):
     repo = StationRepository(conn)
     station = repo.create("Mine", "user")

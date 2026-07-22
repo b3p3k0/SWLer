@@ -1,82 +1,74 @@
-"""GET /api/stations — narrow read-only projection for the Listen view.
+"""GET /api/stations — station list with server-side filters.
 
-One request-consistent UTC instant evaluates every schedule. Only visible
-stations/channels/schedules appear. ``on_air`` is tri-state: true (an active
-schedule), false (schedules exist, none active), null (no schedules — unknown,
-never implied on-air). Station management mutations arrive in Card 5.
+The default call (no params) is byte-compatible with the Card 4 Listen view:
+visible stations/channels/schedules only, tri-state per-channel ``on_air``.
+Filters (`q`, `tag`, `hidden`, `on_air`) run on the server; the response object
+is the shared serialization used by the management endpoints.
 """
 
 from __future__ import annotations
 
 from contextlib import closing
 from datetime import UTC, datetime
+from typing import Literal, cast
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
-from swler.catalog.models import Channel, Schedule
-from swler.catalog.repositories import (
-    ChannelRepository,
-    ScheduleRepository,
-    StationRepository,
-    TagRepository,
-)
-from swler.catalog.schedule import is_active
+from swler.catalog.models import CATEGORY_TAGS
+from swler.catalog.repositories import StationRepository
+from swler.catalog.view import aggregate_on_air, serialize_station
 
 router = APIRouter()
 
 
 @router.get("/api/stations")
-def list_stations(request: Request) -> JSONResponse:
+def list_stations(
+    request: Request,
+    q: str | None = None,
+    tag: str | None = None,
+    hidden: Literal["exclude", "include", "only"] = "exclude",
+    on_air: Literal["any", "yes", "no", "unknown"] = Query("any"),
+) -> JSONResponse:
+    if tag is not None and tag not in CATEGORY_TAGS:
+        raise HTTPException(status_code=422, detail=f"unknown tag: {tag}")
+    needle = q.strip().casefold() if q else ""
+    include_hidden = hidden in ("include", "only")
     now = datetime.now(UTC)  # one consistent instant for the whole response
-    stations: list[dict[str, object]] = []
+    result: list[dict[str, object]] = []
     with closing(request.app.state.db.connect()) as conn:
-        station_repo = StationRepository(conn)
-        channel_repo = ChannelRepository(conn)
-        schedule_repo = ScheduleRepository(conn)
-        tag_repo = TagRepository(conn)
-        for station in station_repo.list_all():
-            channels = [
-                _channel_dict(channel, schedule_repo.list_for_channel(channel.id), now)
-                for channel in channel_repo.list_for_station(station.id)
-            ]
-            stations.append(
-                {
-                    "id": station.id,
-                    "name": station.name,
-                    "country": station.country,
-                    "tags": [tag.name for tag in tag_repo.tags_for_station(station.id)],
-                    "channels": channels,
-                }
-            )
+        for station in StationRepository(conn).list_all(include_hidden=include_hidden):
+            if hidden == "only" and not station.hidden:
+                continue
+            data = serialize_station(conn, station, now, include_hidden=include_hidden)
+            tags = cast("list[str]", data["tags"])
+            channels = cast("list[dict[str, object]]", data["channels"])
+            if tag is not None and tag not in tags:
+                continue
+            if needle and not _matches(data, tags, channels, needle):
+                continue
+            if on_air != "any" and aggregate_on_air(channels) != on_air:
+                continue
+            result.append(data)
     # on_air is time-dependent: responses must never be cached.
-    return JSONResponse(
-        {"stations": stations}, headers={"Cache-Control": "no-store"}
-    )
+    return JSONResponse({"stations": result}, headers={"Cache-Control": "no-store"})
 
 
-def _channel_dict(
-    channel: Channel, schedules: list[Schedule], now: datetime
-) -> dict[str, object]:
-    on_air: bool | None
-    if schedules:
-        on_air = any(is_active(schedule, now) for schedule in schedules)
-    else:
-        on_air = None
-    return {
-        "id": channel.id,
-        "frequency_hz": channel.frequency_hz,
-        "mode": channel.mode,
-        "label": channel.label,
-        "on_air": on_air,
-        "schedules": [
-            {
-                "days_mask": schedule.days_mask,
-                "start_min": schedule.start_min,
-                "end_min": schedule.end_min,
-                "valid_from": schedule.valid_from,
-                "valid_to": schedule.valid_to,
-            }
-            for schedule in schedules
-        ],
-    }
+def _matches(
+    station: dict[str, object],
+    tags: list[str],
+    channels: list[dict[str, object]],
+    needle: str,
+) -> bool:
+    haystack: list[str] = [
+        str(station["name"]),
+        str(station["country"] or ""),
+        str(station["notes"]),
+        *tags,
+    ]
+    for channel in channels:
+        haystack.append(str(channel["label"] or ""))
+        hz = int(cast("int", channel["frequency_hz"]))
+        haystack.append(f"{hz / 1e6:.3f}")  # formatted MHz
+        haystack.append(str(hz))  # raw decimal Hz
+    return any(needle in field.casefold() for field in haystack)

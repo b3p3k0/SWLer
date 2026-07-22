@@ -1,6 +1,6 @@
 import pytest
 
-from swler.catalog.db import transaction
+from swler.catalog.db import ensure_transaction, transaction
 
 _TABLES = {
     "stations",
@@ -49,3 +49,20 @@ def test_connection_reusable_after_commit(conn):
     with transaction(conn):
         conn.execute("INSERT INTO tags (name, created_at) VALUES ('b', 't')")
     assert conn.execute("SELECT COUNT(*) FROM tags").fetchone()[0] == 2
+
+
+def test_ensure_transaction_standalone_is_atomic(conn):
+    with pytest.raises(RuntimeError), ensure_transaction(conn):
+        conn.execute("INSERT INTO tags (name, created_at) VALUES ('x', 't')")
+        raise RuntimeError("boom")
+    assert conn.execute("SELECT COUNT(*) FROM tags").fetchone()[0] == 0
+    assert not conn.in_transaction  # committed/rolled back, not left open
+
+
+def test_ensure_transaction_joins_outer_and_rolls_back_together(conn):
+    with pytest.raises(RuntimeError), transaction(conn):
+        conn.execute("INSERT INTO tags (name, created_at) VALUES ('a', 't')")
+        with ensure_transaction(conn):  # joins, does not nest
+            conn.execute("INSERT INTO tags (name, created_at) VALUES ('b', 't')")
+        raise RuntimeError("boom")  # outer failure rolls back the joined work
+    assert conn.execute("SELECT COUNT(*) FROM tags").fetchone()[0] == 0

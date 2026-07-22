@@ -8,7 +8,7 @@ Channel ``hidden`` is user-owned and survives a refresh.
 
 from __future__ import annotations
 
-from swler.catalog.db import transaction, utcnow_iso
+from swler.catalog.db import ensure_transaction, utcnow_iso
 from swler.catalog.models import Channel
 from swler.catalog.repositories.base import Repository, to_channel
 
@@ -65,15 +65,31 @@ class ChannelRepository(Repository):
     def edit_frequency_mode(self, channel_id: int, frequency_hz: int, mode: str) -> None:
         """User edit; detaches the station when the channel is source-owned.
 
-        Owns its own transaction so the channel update and the parent detach
-        commit or roll back together. Do not call inside an open transaction —
-        nesting is rejected with ``RuntimeError``.
+        The channel update and the parent detach are atomic: standalone this
+        opens its own transaction, and inside a management request it joins the
+        caller's transaction so the whole request commits or rolls back as one.
         """
         channel = self.get(channel_id)
         if channel is None:
             return
-        with transaction(self._conn):
+        with ensure_transaction(self._conn):
             self._apply_frequency_mode(channel_id, frequency_hz, mode)
+            if channel.source_key is not None:
+                self._detach_station(channel.station_id)
+
+    def set_label(self, channel_id: int, label: str | None) -> None:
+        """User edit; detaches the station when the channel is source-owned.
+
+        Atomic and transaction-aware, like ``edit_frequency_mode``.
+        """
+        channel = self.get(channel_id)
+        if channel is None:
+            return
+        with ensure_transaction(self._conn):
+            self._conn.execute(
+                "UPDATE channels SET label = ?, updated_at = ? WHERE id = ?",
+                (label, utcnow_iso(), channel_id),
+            )
             if channel.source_key is not None:
                 self._detach_station(channel.station_id)
 

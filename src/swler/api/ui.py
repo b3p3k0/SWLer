@@ -9,21 +9,11 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
+from swler.catalog.models import CATEGORY_TAGS
+
 # Resolved from the installed package, never the working directory.
 _TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 _templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
-
-# Approved category vocabulary (fixed until Card 5 adds management).
-CATEGORY_TAGS = (
-    "International",
-    "Music",
-    "Religious",
-    "Time signals",
-    "Numbers",
-    "Utilities",
-    "Pirates",
-    "Aviation",
-)
 
 router = APIRouter()
 

@@ -260,7 +260,7 @@ limitation:** snap-confined headless Chromium hung repeatedly on this SSE page
 untested here — they fall to RA alternative tooling or the manual HI browser
 pass, which also covers audible playback.
 
-### Card 5 — Station management — PLANNED
+### Card 5 — Station management — COMPLETE (software; responsive/manual checks pending)
 
 Scope: APIs and UI for add / edit / delete / hide / restore / notes / tags /
 multiple channels / optional UTC schedules / search / filters / hidden. Approved
@@ -269,6 +269,31 @@ Aviation.
 
 Accept: validation; duplicates; persistence; detach; custom hard-delete; source
 hide/restore; on-air computation.
+
+Validation run (2026-07-22, post-review corrections): 208 tests pass —
+user-schedule timing fields are validated for presence AND non-null (explicit
+nulls → 422 with rollback proof; asserts remain only as type-narrowing after
+validation, safe under ``python -O``) —
+review fixes add detach-only-on-real-normalized-change (full-form resubmission
+regression), explicit-null 422s for tags/channels/hidden, duplicate
+channel/schedule-id rejection before mutation with unchanged-state proof, a
+single replaceable confirm action (no accumulating destructive handlers), a
+Stations action live region with surfaced failures, and double-submit guards
+on Save/Hide/Restore/Delete — (management API matrix — create/
+patch/delete/restore, validation and strict-type rejections, per-station
+frequency+mode duplicate 422/409, desired-state channel and schedule
+reconciliation, source detach on name/country/label/frequency/mode with
+unchanged-is-no-op, atomic rollback on a late failure, tag ownership
+preservation; GET server-side `q`/`tag`/`hidden`/`on_air` filters and Card 4
+compatibility; `ensure_transaction` unit tests; repo tests for
+`set_country`/`set_label`/`update_user_fields`; UI shell + no-innerHTML static
+assertions); `ruff`/`mypy` clean. Wheel rebuilt: the new management JS ships in
+the package. End-to-end HTTP smoke: create → patch (add channel) → search →
+hide → default-excludes-hidden → restore → hard-delete, all correct; the page
+renders the real Stations screen. **Tooling limitation carried from Card 4:**
+headless Chromium is not retried, so responsive renders at 390/768/1440,
+overflow, and tap-target checks fall to RA tooling or the manual HI browser
+pass.
 
 ### Card 6 — Seed catalog and manual refresh — PLANNED
 
@@ -332,9 +357,9 @@ End-to-end checks HI runs to accept v1:
 
 ## 13. Current status
 
-Cards 0–3 committed (`7da92e9`, `ab8faf3`, `b1b7a41`, `c650320`). Card 4
-complete in software, awaiting RA code review plus the responsive/manual
-browser checks (headless Chromium automation was tooling-blocked); audible
+Cards 0–4 committed (`7da92e9`, `ab8faf3`, `b1b7a41`, `c650320`, `933764e`).
+Card 5 complete in software, awaiting RA code review plus the responsive/manual
+browser checks (headless Chromium automation remains tooling-blocked); audible
 HI/browser playback from Card 3 also remains for final HI acceptance. Cards
-5–7 planned with the scope and acceptance above. Working on branch `main`; no
+6–7 planned with the scope and acceptance above. Working on branch `main`; no
 commits by the DA; no push to any remote.

@@ -46,6 +46,23 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
         conn.execute("COMMIT")
 
 
+@contextmanager
+def ensure_transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """Run in a transaction, joining an already-open one if present.
+
+    A standalone caller gets the same atomic ``BEGIN IMMEDIATE`` contract as
+    ``transaction``. When a caller already owns a transaction, this joins it as
+    a pass-through so a multi-statement repository method stays part of the
+    caller's single atomic unit — without the nesting that ``transaction``
+    rejects.
+    """
+    if conn.in_transaction:
+        yield conn
+        return
+    with transaction(conn):
+        yield conn
+
+
 class Database:
     """Handle to an initialized database file. Opens a fresh connection per use."""
 

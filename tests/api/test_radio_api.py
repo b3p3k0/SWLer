@@ -215,6 +215,8 @@ def test_api_route_allowlist(app_client):
         "/api/tune",
         "/api/audio/stream",
         "/api/stations",
+        "/api/stations/{station_id}",
+        "/api/stations/{station_id}/restore",
     }
     openapi_paths = set(client.get("/openapi.json").json()["paths"])
     assert {p for p in openapi_paths if p.startswith("/api/")} == expected

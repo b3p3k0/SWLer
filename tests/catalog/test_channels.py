@@ -111,6 +111,25 @@ def test_edit_frequency_mode_atomic_rollback(conn, monkeypatch):
     assert stations.get(station.id).detached is False
 
 
+def test_set_label_detaches_source_channel(conn):
+    stations = StationRepository(conn)
+    channels = ChannelRepository(conn)
+    station = stations.create("S", "eibi", source_key="s")
+    channel = channels.add(station.id, 9_500_000, "AM", source_key="c")
+    channels.set_label(channel.id, "new label")
+    assert channels.get(channel.id).label == "new label"
+    assert stations.get(station.id).detached is True
+
+
+def test_set_label_does_not_detach_user_channel(conn):
+    stations = StationRepository(conn)
+    channels = ChannelRepository(conn)
+    station = stations.create("S", "eibi", source_key="s")
+    channel = channels.add(station.id, 9_500_000, "AM")  # user-added
+    channels.set_label(channel.id, "x")
+    assert stations.get(station.id).detached is False
+
+
 def test_list_for_station_excludes_hidden(conn):
     stations = StationRepository(conn)
     channels = ChannelRepository(conn)

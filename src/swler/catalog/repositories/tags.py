@@ -70,6 +70,23 @@ class TagRepository(Repository):
         ).fetchall()
         return [to_tag(row) for row in rows]
 
+    def _names_by_source(self, station_id: int, sources: tuple[str, ...]) -> list[str]:
+        placeholders = ", ".join("?" for _ in sources)
+        rows = self._conn.execute(
+            "SELECT DISTINCT t.name FROM tags t "
+            "JOIN station_tags st ON st.tag_id = t.id "
+            f"WHERE st.station_id = ? AND st.source IN ({placeholders}) "
+            "ORDER BY t.name COLLATE NOCASE",
+            (station_id, *sources),
+        ).fetchall()
+        return [str(row["name"]) for row in rows]
+
+    def user_tag_names(self, station_id: int) -> list[str]:
+        return self._names_by_source(station_id, ("user",))
+
+    def source_tag_names(self, station_id: int) -> list[str]:
+        return self._names_by_source(station_id, ("eibi", "priyom"))
+
     def associations_for_station(self, station_id: int) -> list[StationTag]:
         rows = self._conn.execute(
             "SELECT station_id, tag_id, source FROM station_tags "

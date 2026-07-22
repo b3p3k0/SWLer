@@ -81,6 +81,15 @@ class StationRepository(Repository):
             (name, utcnow_iso(), station_id),
         )
 
+    def set_country(self, station_id: int, country: str | None) -> None:
+        """User edit to identity; detaches a source-backed station."""
+        self._conn.execute(
+            "UPDATE stations SET country = ?, updated_at = ?, "
+            "detached = CASE WHEN source = 'user' THEN detached ELSE 1 END "
+            "WHERE id = ?",
+            (country, utcnow_iso(), station_id),
+        )
+
     def set_notes(self, station_id: int, notes: str) -> None:
         self._conn.execute(
             "UPDATE stations SET notes = ?, updated_at = ? WHERE id = ?",

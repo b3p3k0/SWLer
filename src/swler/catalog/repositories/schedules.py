@@ -98,6 +98,29 @@ class ScheduleRepository(Repository):
         )
         return cur.rowcount > 0
 
+    def update_user_fields(
+        self,
+        schedule_id: int,
+        *,
+        days_mask: int,
+        start_min: int,
+        end_min: int,
+        valid_from: str | None,
+        valid_to: str | None,
+    ) -> bool:
+        """Update a user-added schedule in place (id preserved).
+
+        Applies only when ``source_key IS NULL``; returns False for source-owned
+        schedules, whose timing fields are never user-editable.
+        """
+        cur = self._conn.execute(
+            "UPDATE schedules SET days_mask = ?, start_min = ?, end_min = ?, "
+            "valid_from = ?, valid_to = ?, updated_at = ? "
+            "WHERE id = ? AND source_key IS NULL",
+            (days_mask, start_min, end_min, valid_from, valid_to, utcnow_iso(), schedule_id),
+        )
+        return cur.rowcount > 0
+
     def list_for_channel(
         self, channel_id: int, *, include_hidden: bool = False
     ) -> list[Schedule]:

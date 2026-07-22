@@ -2,7 +2,9 @@
 
 import { connectEvents, fetchStations, fetchStatus, store, subscribe } from "./state.js";
 import { initAudio } from "./audio.js";
+import { initManage } from "./manage.js";
 import { initRadio } from "./radio.js";
+import { initStationForm } from "./station_form.js";
 import { initStations } from "./stations.js";
 
 const TABS = ["listen", "stations", "settings"];
@@ -45,6 +47,8 @@ document.getElementById("manual-details").open = !window.matchMedia(
 initRadio();
 initAudio();
 initStations();
+initStationForm();
+initManage();
 subscribe(renderConnection);
 renderTabs();
 connectEvents();

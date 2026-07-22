@@ -143,3 +143,28 @@ Concise notes from finished work so later cards don't re-solve the same things.
   wrote screenshots into its private tmp namespace and then hung repeatedly
   even with isolated profiles; headless visual/DOM automation is recorded as
   tooling-blocked and responsive checks are done by a human with devtools.
+
+## Card 5
+
+- **Join, don't nest, transactions.** A repository method that must be atomic
+  standalone *and* joinable inside a bigger request needs a join-ambient
+  helper (`ensure_transaction`): pass-through when a transaction is already
+  open, `BEGIN IMMEDIATE` otherwise. `transaction` still rejects true nesting,
+  so Card 1's contract and tests are untouched.
+- **Detach only on real change.** Full desired-state PATCH resubmits unchanged
+  source channels, so the service compares against stored values and calls the
+  detaching repo method (`edit_frequency_mode`/`set_label`) only when the
+  frequency, mode, or label actually differs — otherwise a plain re-save would
+  wrongly detach the station.
+- **Tri-state on-air must come from visible schedules.** Hiding a schedule has
+  to drop it from the on-air computation, or a hidden airing keeps a station
+  falsely "on air".
+- **Split validation cleanly.** Pydantic (`extra="forbid"`, `strict=True`,
+  `Literal` modes) rejects types/shape; the service owns bounds, dates,
+  ownership, duplicates, and last-channel rules — each raising a `ManageError`
+  with an HTTP status, mapped once at the endpoint. Everything runs inside the
+  request transaction, so a late failure rolls the whole edit back.
+- **Expose ownership so the UI can't overreach.** Returning `user_tags` and
+  `source_tags` (not just the effective union) lets the form bind checkboxes to
+  user tags and render source tags as locked chips, so a source association is
+  never even presented as removable.

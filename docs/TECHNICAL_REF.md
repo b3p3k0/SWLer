@@ -53,7 +53,15 @@ Current modules (all under `src/swler/`, src layout):
 - `api/` — HTTP routers: `guards.py` (same-origin + JSON mutation guard),
   `status.py` (`GET /api/status`), `radio.py` (`GET /api/events`,
   `POST /api/tune`), `audio.py` (`GET /api/audio/stream`), `stations.py`
-  (read-only `GET /api/stations`), `ui.py` (`GET /` renders the Listen page).
+  (`GET /api/stations` with server-side filters), `stations_manage.py` (create,
+  edit, delete/hide, restore), `ui.py` (`GET /` renders the page).
+- `catalog/view.py` — the shared station serialization used by the read and
+  management endpoints; `catalog/manage.py` — the `StationManager` service
+  (validation, ownership routing, transactional apply). `db.py` adds
+  `ensure_transaction`, a join-ambient context manager so a multi-statement
+  repository method (which opens its own transaction standalone) instead joins
+  the management request's single transaction — without the nesting that
+  `transaction` rejects.
 - `templates/` + `static/` — the Listen interface: one Jinja2 page
   (`listen.html`) and vanilla CSS/JS modules (`state`, `radio`, `audio`,
   `stations`, `app`). Both directories resolve from the installed package
@@ -242,9 +250,41 @@ against one request-consistent UTC instant; `Cache-Control: no-store` because
                                  "valid_from", "valid_to"}]}]}]}
 ```
 
-`on_air` is tri-state: `true` (a schedule is active now), `false` (schedules
-exist, none active), `null` (no schedules — unknown, never implied on-air).
-Mutations arrive in Card 5.
+`on_air` is tri-state: `true` (a schedule is active now, from **visible**
+schedules only), `false` (schedules exist, none active), `null` (no schedules —
+unknown, never implied on-air). The object also carries `source`, `detached`,
+`hidden`, `notes`, `user_tags`/`source_tags` (so the UI shows locked source tags
+apart from editable user tags), and per-child `hidden`/`user_added`. These are
+additive: the Card 4 Listen client reads only the original subset.
+
+Server-side filters (all validated; bad values → 422): `q` (casefold substring
+over name, country, notes, tag names, channel labels, formatted MHz, and raw
+`frequency_hz`); `tag` (one of the eight approved tags, matched against the
+effective set); `hidden` = `exclude` (default, visible-only) / `include` /
+`only`; `on_air` = `any` / `yes` / `no` / `unknown`, a station-level aggregate
+over visible channels. All evaluated at one request-consistent UTC instant.
+
+**Station management** (`POST /api/stations`, `PATCH`/`DELETE
+/api/stations/{id}`, `POST /api/stations/{id}/restore`) — JSON mutations behind
+the same-origin guard (DELETE and restore send `{}`), strict Pydantic bodies,
+each request wrapped in one transaction. `PATCH` is full desired-state: channels
+and schedules are reconciled to the submitted list (entries with an `id` update,
+without an `id` are added user-owned, omitted ones are hard-deleted when
+user-added or hidden when source-owned). A source-owned schedule may carry only
+`{id, hidden}`; its timing is never editable. **Changing** a source-backed
+station's name or country, or a source channel's label, frequency, or mode,
+**detaches** the whole station — the service compares normalized submitted
+values against stored ones, so a full-form resubmission of unchanged fields
+never detaches (notes, user tags, hidden flags, and added user-owned children
+never detach either). Explicit `null` for `tags`, `channels`, or `hidden` is
+rejected with 422 (`country: null` remains a valid clear; omitted fields stay
+untouched), and duplicate channel or schedule ids in one payload are rejected
+before any mutation. `POST` creates a custom station and requires ≥1 channel; a custom
+station may not lose its last channel. `(frequency_hz, mode)` is unique per
+station including hidden channels (in-payload duplicate → 422, conflict with a
+retained hidden source channel → 409). Empty/whitespace `country`/`label`
+normalize to null; `notes` is stored verbatim. Custom stations hard-delete;
+source-backed stations hide; `restore` clears only `station.hidden`.
 
 **`GET /`** — the server-rendered Listen page (Jinja2, autoescaped). One page,
 three client-side views (Listen / Stations / Settings; hash-routed): desktop

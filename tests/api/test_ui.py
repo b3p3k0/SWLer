@@ -24,6 +24,28 @@ def test_listen_page_shell(app_client):
     assert 'id="tune-form"' in body
     assert 'id="view-stations"' in body
     assert 'id="view-settings"' in body
+    # Card 5 management shell: real controls and dialogs, no dead placeholder.
+    assert 'id="btn-add-station"' in body
+    assert 'id="show-hidden"' in body
+    assert 'id="stations-list"' in body
+    assert '<dialog id="station-dialog" class="dialog" aria-labelledby="dialog-title">' in body
+    assert '<dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">' in body
+    # Stations action feedback is a polite live region.
+    assert (
+        '<p id="stations-status" class="tune-status" role="status" aria-live="polite">'
+        in body
+    )
+    # Station-level detach warning names name and country explicitly.
+    assert 'id="station-source-note"' in body
+    assert "editing the name or country detaches" in body
+    # Channel-level warning keeps naming frequency, mode, and label.
+    assert "editing frequency, mode, or label detaches" in body.lower() or (
+        "editing frequency, mode, or label" in body
+    )
+    assert 'id="tpl-station-row"' in body
+    assert 'id="tpl-channel-editor"' in body
+    assert 'id="tpl-schedule-editor"' in body
+    assert "Station management arrives" not in body  # placeholder removed
     # Tune feedback is a real polite live region.
     assert '<p id="tune-status" class="tune-status" role="status" aria-live="polite">' in body
     # Manual tuning is a semantic disclosure; the summary holds exactly one
@@ -52,8 +74,7 @@ def test_listen_page_shell(app_client):
     lowered = body.lower()
     for term in _FORBIDDEN:
         assert term not in lowered, term
-    # No dead Card 5 controls and no invented location pill.
-    assert "Add station" not in body
+    # No invented location pill (Card 5 does ship a real Add station control).
     assert "FM05nc" not in body
 
 
@@ -69,10 +90,13 @@ def test_static_assets_served(app_client):
     css = client.get("/static/css/app.css")
     assert css.status_code == 200
     assert "text/css" in css.headers["content-type"]
-    for name in ("app", "state", "radio", "audio", "stations"):
+    for name in ("app", "state", "radio", "audio", "stations", "manage", "station_form"):
         js = client.get(f"/static/js/{name}.js")
         assert js.status_code == 200, name
         assert "javascript" in js.headers["content-type"]
+        # Management modules must never inject data as HTML.
+        assert "innerHTML" not in js.text
+        assert "insertAdjacentHTML" not in js.text
     # No external assets: the page references only local static paths.
     page = client.get("/").text
     assert "http://" not in page.replace("http://testserver", "")
@@ -106,3 +130,24 @@ def test_static_source_assertions(app_client):
     # One initial matchMedia decision for the manual-tuning disclosure.
     assert "manual-details" in app_js
     assert "matchMedia" in app_js
+    manage_js = client.get("/static/js/manage.js").text
+    # Confirmation uses one permanent OK listener with a replaceable action;
+    # no per-open add/remove listener dance that can accumulate handlers.
+    assert manage_js.count('$("confirm-ok").addEventListener') == 1
+    assert "removeEventListener" not in manage_js
+    assert "let confirmAction" in manage_js
+    assert manage_js.count("confirmAction = null") >= 2  # consumed + close/Escape
+    assert 'addEventListener("close"' in manage_js
+    # confirmDelete only replaces the action; it registers no listeners.
+    confirm_fn = manage_js.split("function confirmDelete", 1)[1].split(
+        "\n}", 1
+    )[0]
+    assert "addEventListener" not in confirm_fn
+    # Mutations surface failures to the live region and guard double submits.
+    assert 'status(' in manage_js
+    assert "button.disabled = true" in manage_js
+    assert "finally" in manage_js
+    form_js = client.get("/static/js/station_form.js").text
+    assert "save.disabled = true" in form_js
+    assert "finally" in form_js
+    assert "station-source-note" in form_js
