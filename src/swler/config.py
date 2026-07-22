@@ -38,6 +38,7 @@ class Settings:
     db_path: str | None = None
     rigctld_host: str = DEFAULT_RIGCTLD_HOST
     rigctld_port: int = DEFAULT_RIGCTLD_PORT
+    audio_source: str | None = None
 
 
 def default_config_path() -> Path:
@@ -83,6 +84,7 @@ def _build_settings(data: dict[str, object]) -> Settings:
         db_path=_as_optional_str(data, "db_path"),
         rigctld_host=_as_str(data, "rigctld_host", DEFAULT_RIGCTLD_HOST),
         rigctld_port=_as_port(data, "rigctld_port", DEFAULT_RIGCTLD_PORT),
+        audio_source=_as_optional_nonblank_str(data, "audio_source"),
     )
 
 
@@ -99,6 +101,13 @@ def _as_optional_str(data: dict[str, object], key: str) -> str | None:
         return None
     if not isinstance(value, str):
         raise ConfigError(f"{key} must be a string, got {type(value).__name__}")
+    return value
+
+
+def _as_optional_nonblank_str(data: dict[str, object], key: str) -> str | None:
+    value = _as_optional_str(data, key)
+    if value is not None and not value.strip():
+        raise ConfigError(f"{key} must not be blank")
     return value
 
 

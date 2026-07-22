@@ -209,7 +209,7 @@ async def test_events_endpoint_stream_and_disconnect_cleanup(tmp_path):
 
 def test_api_route_allowlist(app_client):
     client, app = app_client
-    expected = {"/api/status", "/api/events", "/api/tune"}
+    expected = {"/api/status", "/api/events", "/api/tune", "/api/audio/stream"}
     openapi_paths = set(client.get("/openapi.json").json()["paths"])
     assert {p for p in openapi_paths if p.startswith("/api/")} == expected
     route_paths = {getattr(route, "path", "") for route in app.routes}

@@ -198,13 +198,41 @@ matched; a bounded real SSE read returned `event: status` with the same
 fields. SWLer and rigctld shut down cleanly, scratch data was deleted, and no
 PTT command was or could be sent.
 
-### Card 3 — Receive-audio streaming — PLANNED
+### Card 3 — Receive-audio streaming — COMPLETE (RA code review + pipe-only real-source check; HI listening pending)
 
 Scope: supervised capture, MP3 streaming, bounded fan-out, listener limits,
 status/errors, and cleanup on every path.
 
 Accept: deterministic FFmpeg sine-wave integration; cancellation; failure/restart;
 queue overflow; real USB playback.
+
+Validation run (2026-07-22, post lifecycle-review fixes): 165 tests pass —
+lifecycle corrections add atomic supervisor retirement (demand re-check, slot
+clearing, and final state in one locked block), a wake signal with
+predicate-safe stale-wake clearing in the demand gate (first-failure backoff
+honored; demand/stop wakeups still interrupt), post-spawn demand/closing
+rechecks that reap unneeded children, and cancellation-safe listener cleanup,
+each with deterministic regressions run 10/10 under hard timeouts (supervisor
+fakes covering
+start-on-first-listener, newest-data bounds ≈ 1.4 s budget, listener limit,
+idle stop + races, respawn continuity into held streams without sentinels,
+spawn failure, first-byte timeout, fixed-size stderr drain bounds, kill
+escalation, shutdown sentinels, event semantics, no-shell proof; real-FFmpeg
+lavfi sine integration with MP3 sync verification and idle-stop reap; endpoint
+precedence 503/429, headers, leak-free first-chunk failure, disconnect
+cleanup; envelope audio object; config non-blank validation); `ruff` and
+`mypy` clean. No-audio HTTP smoke: unconfigured envelope object, stream → 503,
+health/status unaffected, clean shutdown. The DA never captured the real
+source.
+
+RA pipe-only real-source check (2026-07-22): loopback rigctld plus a scratch
+SWLer tuned and read back 9 930 000 Hz AM passband 6000 with
+`verified: true`; the real configured IC-7300 Pulse source streamed
+34 604 bytes over a bounded pipe and ffmpeg decoded 5.76 s of 24 kHz mono
+48 kbps MP3; active status showed `running`/`listeners: 1`/`error: null`, and
+11 s after disconnect `stopped`/`listeners: 0`/`error: null`; nothing was
+written to disk; both services stopped cleanly and the scratch data was
+removed. Audible HI/browser playback remains pending final HI acceptance.
 
 ### Card 4 — Responsive Listen interface — PLANNED
 
@@ -286,7 +314,8 @@ End-to-end checks HI runs to accept v1:
 
 ## 13. Current status
 
-Cards 0–1 committed (`7da92e9`, `ab8faf3`). Card 2 fully complete — software
-validation plus the RA-performed hardware-safe acceptance — awaiting RA
-commit. Cards 3–7 planned with the scope and acceptance above. Working on
-branch `main`; no commits by the DA; no push to any remote.
+Cards 0–2 committed (`7da92e9`, `ab8faf3`, `b1b7a41`). Card 3 complete — RA
+code review and the RA pipe-only real-source check both passed — awaiting RA
+commit; audible HI/browser playback remains for final HI acceptance. Cards
+4–7 planned with the scope and acceptance above. Working on branch `main`; no
+commits by the DA; no push to any remote.

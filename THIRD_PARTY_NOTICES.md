@@ -55,6 +55,17 @@ not make. Flagged here so it is not mistaken for a permissive license.
 | pluggy | 1.6.0 | MIT |
 | pygments | 2.20.0 | BSD-2-Clause |
 
+## External runtime tools
+
+SWLer invokes system-installed binaries at runtime; they are not distributed
+with, linked into, or modified by SWLer, so their licenses apply to those
+system packages, not to this codebase:
+
+- **FFmpeg** (audio capture/encoding; 8.x verified) — invoked as a subprocess
+  for `GET /api/audio/stream`.
+- **Hamlib `rigctld`** (radio control) — an independent local service SWLer
+  connects to over TCP.
+
 ## Planned data sources
 
 These are **not bundled in Card 0**. No external data ships with the repository

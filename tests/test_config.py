@@ -77,3 +77,17 @@ def test_invalid_db_path_rejected(tmp_path):
     config.write_text("db_path = 123\n")
     with pytest.raises(ConfigError):
         load_settings(config)
+
+
+def test_audio_source_loads_and_defaults_to_none(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text('audio_source = "alsa_input.usb-thing.analog-stereo"\n')
+    assert load_settings(config).audio_source == "alsa_input.usb-thing.analog-stereo"
+    assert load_settings(tmp_path / "missing.toml").audio_source is None
+
+
+def test_blank_audio_source_rejected(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text('audio_source = "   "\n')
+    with pytest.raises(ConfigError, match="must not be blank"):
+        load_settings(config)

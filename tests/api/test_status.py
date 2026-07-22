@@ -22,7 +22,18 @@ def test_envelope_shape_is_stable(app_client):
     client, _app = app_client
     body = client.get("/api/status").json()
     assert set(body) == {"radio", "audio", "catalog", "last_refresh"}
-    assert body["audio"] is None
+    assert set(body["audio"]) == {
+        "state",
+        "listeners",
+        "max_listeners",
+        "source",
+        "error",
+        "started_at",
+    }
+    assert body["audio"]["state"] == "unconfigured"  # no audio_source configured
+    assert body["audio"]["listeners"] == 0
+    assert body["audio"]["source"] is None
+    assert body["audio"]["started_at"] is None
     assert set(body["catalog"]) == {"ready", "stations", "channels"}
     assert body["catalog"]["ready"] is True
     assert set(body["radio"]) == {

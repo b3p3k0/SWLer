@@ -83,3 +83,42 @@ Concise notes from finished work so later cards don't re-solve the same things.
 - **Declare dependencies when imports become direct.** Card 2 imports pydantic
   directly and the tests rely on the AnyIO pytest plugin, so both moved from
   transitive to exact direct pins.
+
+## Card 3
+
+- **Do the latency math before picking buffer sizes.** 48 kbps is only
+  6000 bytes/second: an innocent-looking 16 × 4096 B queue is ~11 s of lag.
+  1024-byte chunks × 8 queue slots ≈ 1.4 s keeps "near-live" honest.
+- **Let streams survive encoder restarts.** Keeping listener queues registered
+  across respawns (sentinels only at app shutdown) means a browser keeps
+  playing through an encoder crash; the cost is a concatenated MP3 header,
+  which players tolerate.
+- **Never hold the state lock across process awaits.** The lock covers
+  decisions and registry mutations only; termination and supervisor completion
+  are awaited outside it, with generation checks absorbing idle-stop races —
+  a listener arriving mid-stop simply triggers an immediate respawn.
+- **Drain subprocess stderr with fixed-size reads.** `readline()` on a
+  megabyte without newlines hits StreamReader limits; `read(1024)` into a
+  trimmed bytearray ring cannot.
+- **A supervisor must clean up its idle timer on exit.** `unregister()` can
+  legitimately schedule an idle timer while the supervisor is already failing
+  toward exit; the timer would outlive it (caught by the endpoint leak test).
+- **Fake encoders via `sys.executable -c` scripts** exercise every supervision
+  path (crash, silence, stderr floods, SIGTERM-ignorers) deterministically;
+  one real-FFmpeg lavfi sine test proves the actual encode pipeline without
+  touching audio hardware.
+- **A worker's exit decision must be atomic with its deregistration.** Reading
+  "no demand" in one locked block and finishing the task later leaves a window
+  where a new client sees a live-looking worker that has already decided to
+  die (RA reproduced it deterministically by queueing on the lock). Retire —
+  decision, slot clearing, final state — in a single locked block, and
+  re-check demand at the loop top and immediately after every spawn.
+- **Every pre-response exit path must release resources.** Handling only
+  `TimeoutError` around the first-chunk await leaked the listener on request
+  cancellation; cleanup for cancellation runs as its own task
+  (`unregister_soon`) so it survives the dying request, with `CancelledError`
+  re-raised.
+- **Deterministic race tests beat sleep-loops.** Holding the service lock to
+  order waiters, and gating `create_subprocess_exec` behind events, reproduces
+  retirement/spawn-window races exactly; the six lifecycle regressions passed
+  10/10 repeat runs.

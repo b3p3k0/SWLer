@@ -15,3 +15,8 @@ log_level = "info"  # one of: critical, error, warning, info, debug, trace
 # (vfo mode changes the reply framing SWLer parses).
 rigctld_host = "127.0.0.1"
 rigctld_port = 4532
+
+# PipeWire/Pulse capture source for the IC-7300 USB Audio CODEC (receive
+# audio). Re-discover after hardware changes with: pactl list sources short
+# Unset means audio streaming is disabled (no source is ever auto-selected).
+audio_source = "alsa_input.usb-Burr-Brown_from_TI_USB_Audio_CODEC-00.analog-stereo"

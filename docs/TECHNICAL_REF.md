@@ -12,9 +12,9 @@ the host wired to an IC-7300 and is reached over HTTP from browsers on a trusted
 LAN or Tailscale network.
 
 The current build has the scaffold and health page (Card 0), the SQLite catalog
-(Card 1), and receive-only radio integration with the first HTTP API surface
-(Card 2): live status, server-sent events, and tuning through an external
-`rigctld`. Audio and the full UI arrive in later cards.
+(Card 1), receive-only radio integration with the HTTP API surface (Card 2),
+and near-live receive-audio streaming through one supervised FFmpeg encoder
+(Card 3). The web UI arrives in later cards.
 
 ## Architecture
 
@@ -43,9 +43,15 @@ Current modules (all under `src/swler/`, src layout):
   1 Hz poller, reconnect/backoff), `events.py` (generic named-event
   broadcaster). The lifespan builds one `RadioService` on `app.state.radio`,
   starts the poller, and tears everything down on shutdown.
+- `audio/` — receive-audio streaming: `service.py` owns one supervised FFmpeg
+  process (spawned argv-only, never a shell), fans MP3 chunks out to bounded
+  per-listener queues, starts on the first listener, idle-stops 10 s after the
+  last, and restarts with backoff on encoder failure while listeners remain.
+  The lifespan builds one `AudioService` on `app.state.audio` sharing the
+  radio's event broadcaster.
 - `api/` — HTTP routers: `guards.py` (same-origin + JSON mutation guard),
   `status.py` (`GET /api/status`), `radio.py` (`GET /api/events`,
-  `POST /api/tune`).
+  `POST /api/tune`), `audio.py` (`GET /api/audio/stream`).
 
 The app version reported by `/health` is read once from installed package
 metadata (`importlib.metadata.version("swler")`), so the version lives only in
@@ -70,10 +76,10 @@ root mirrors the keys.
 | `db_path` | string | `~/.local/share/swler/swler.db` | optional; `~` expanded, `XDG_DATA_HOME`-aware |
 | `rigctld_host` | string | `127.0.0.1` | must be a string |
 | `rigctld_port` | integer | `4532` | 1–65535 |
+| `audio_source` | string | unset | optional; must be non-blank when present; unset disables audio (no source is auto-selected) |
 
 Invalid values raise `ConfigError` at load time rather than starting with
-surprising settings. There are no audio keys yet; they are added with the card
-that needs them.
+surprising settings.
 
 ## Protocols
 
@@ -123,8 +129,46 @@ during a tune.
 
 ### Audio
 
-**Planned.** Card 3 captures the IC-7300 USB Audio CODEC via FFmpeg. Not
-implemented; the status envelope already reserves its `audio` slot.
+One supervised FFmpeg process captures the configured PipeWire/Pulse source
+(the IC-7300 USB Audio CODEC) and encodes 24 kHz mono MP3 at 48 kbps:
+
+```
+ffmpeg -hide_banner -nostdin -loglevel error \
+  -f pulse -i <audio_source> \
+  -ac 1 -ar 24000 -c:a libmp3lame -b:a 48k -f mp3 -
+```
+
+Spawned with `asyncio.create_subprocess_exec` from an argv list — never a
+shell; the source name is always exactly one argv element.
+
+**Latency budget.** 48 kbps ≈ 6000 bytes/second. Chunks are read in 1024-byte
+units (≈ 171 ms of audio) into per-listener queues of 8 chunks — worst-case
+server-side lag ≈ 1.4 s. A stalled listener loses its oldest chunks
+(drop-oldest); the pump never blocks.
+
+**Lifecycle.** The encoder starts on the first listener and stops 10 s after
+the last. Ordinary encoder failure while listeners remain never ends their
+streams: the service publishes `error` → `starting` → `running`, respawns with
+backoff (1 → 10 s cap), and resumes chunks into the same open responses. Only
+client disconnect, idle stop, or app shutdown removes streams — and only app
+shutdown sends the stream-ending sentinel. A respawned encoder emits a fresh
+MP3 stream header mid-stream; players generally tolerate concatenated MP3, and
+the UI can reconnect on `audio` events if one does not. Bounds: first stdout
+byte within 5 s of spawn; stderr drained in fixed-size reads into a 4096-byte
+ring (feeds error messages); stop escalation `terminate` → 3 s → `kill`.
+Nothing is ever recorded, and audio is fully independent of the radio command
+path — no transmit interaction exists.
+
+**Supervision guarantees.** The supervisor's exit is atomic retirement: the
+demand re-check, the clearing of the supervisor slot, and the final state
+publish happen in one locked block, so a listener accepted at any handoff
+either revives the retiring supervisor or observes an empty slot and starts a
+replacement — no request can be accepted into a dead pipeline. Demand and
+shutdown changes set a wake signal that cuts backoff waits short, and demand
+is re-checked immediately after every spawn: a child spawned for listeners who
+have since left (or during shutdown) is reaped on the spot and can never run
+with zero demand. Every registration exit path before the HTTP response takes
+ownership — including request cancellation — unregisters the listener.
 
 ## HTTP API
 
@@ -137,7 +181,8 @@ shape:
 {
   "radio":        {"connected", "frequency_hz", "mode", "passband_hz",
                    "updated_at", "error"},
-  "audio":        null,
+  "audio":        {"state", "listeners", "max_listeners", "source",
+                   "error", "started_at"},
   "catalog":      {"ready", "stations", "channels"},
   "last_refresh": null | {"source", "season", "status", "started_at",
                            "finished_at", "added", "updated", "skipped",
@@ -145,15 +190,29 @@ shape:
 }
 ```
 
+`audio.state` is `unconfigured | stopped | starting | running | error`;
+listener-count changes publish `event: audio`; entering `running` clears the
+prior `error`; `stopped`/`unconfigured` carry `started_at: null`.
+
 `catalog.stations`/`catalog.channels` count only visible rows (a channel counts
 only when it and its parent station are unhidden). `last_refresh` is the most
 recent sync run; reading it never triggers a refresh.
 
 **`GET /api/events`** — server-sent events (`text/event-stream`). Named JSON
-events: `status` (radio state; also the initial frame on connect) and `tuning`
-(`tuned` with requested/readback/verified, or `superseded`); the name `catalog`
+events: `status` (radio state; also the initial frame on connect), `tuning`
+(`tuned` with requested/readback/verified, or `superseded`), and `audio`
+(the audio state object, including listener-count changes); the name `catalog`
 is reserved for later cards. Heartbeat comment every 15 s. Slow subscribers
 drop their oldest queued events; disconnecting always unsubscribes.
+
+**`GET /api/audio/stream`** — near-live receive audio, `audio/mpeg`, headers
+`Cache-Control: no-store`, `X-Accel-Buffering: no`,
+`X-Content-Type-Options: nosniff`. Deterministic precedence: unconfigured →
+**503**; listener limit (5) → **429**; otherwise the first chunk is awaited
+(10 s) before committing to **200** — a startup failure returns **503** with
+the encoder's stderr-derived detail and leaks nothing. The stream pauses
+across encoder respawns and ends from the server side only at app shutdown.
+Volume is client-local; the server never records.
 
 **`POST /api/tune`** — body `{"frequency_hz": int, "mode": "AM"|"USB"|"LSB"|
 "CW", "passband_hz"?: int}`. `passband_hz` may be omitted (approved per-mode
@@ -269,7 +328,16 @@ Tests mirror the package under `tests/`:
 - `tests/api/` — same-origin guard matrix (`test_guards.py`); status envelope
   shape/counts/last-refresh (`test_status.py`); tune endpoint status codes,
   SSE endpoint stream + disconnect cleanup, and the `/api/*` route allowlist
-  (`test_radio_api.py`).
+  (`test_radio_api.py`); audio endpoint precedence/limit/headers/leak-free
+  failure/disconnect cleanup (`test_audio_api.py`).
+- `tests/audio/` — fake encoder subprocesses (steady, burst-exit, stderr
+  spammer, SIGTERM-ignorer, silent) driving the supervisor: start-on-first-
+  listener, newest-data bounds, listener limit, idle stop and its races,
+  respawn continuity into held streams, spawn failure, first-byte timeout,
+  stderr bounds, kill escalation, shutdown sentinels, event semantics, and the
+  no-shell proof (`test_service.py`); a deterministic real-FFmpeg lavfi sine
+  integration incl. MP3 sync-byte verification and idle-stop reap
+  (`test_integration_ffmpeg.py`).
 
 Run them with `.venv/bin/python -m pytest`. Lint with `.venv/bin/ruff check .`
 and type-check with `.venv/bin/mypy src`.
@@ -295,6 +363,11 @@ python3.14 -m venv .venv
 Dependency versions are pinned as exact top-level versions in `pyproject.toml`.
 These are tested direct pins, not a full transitive lock. A deliberate
 production lock (and a native service unit) is deferred to Card 7.
+
+Audio streaming requires the system `ffmpeg` binary (8.x verified) built with
+`libmp3lame` and `libpulse`, and a running user-session PipeWire/Pulse. The
+capture source name is discovered with `pactl list sources short` and set as
+`audio_source`.
 
 ## Licensing
 

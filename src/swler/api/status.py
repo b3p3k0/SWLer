@@ -25,13 +25,14 @@ router = APIRouter()
 @router.get("/api/status")
 def get_status(request: Request) -> dict[str, object]:
     radio_state = request.app.state.radio.state.as_dict()
+    audio_state = request.app.state.audio.state.as_dict()
     with closing(request.app.state.db.connect()) as conn:
         stations = StationRepository(conn).count_visible()
         channels = ChannelRepository(conn).count_visible()
         latest = SyncRunRepository(conn).latest()
     return {
         "radio": radio_state,
-        "audio": None,
+        "audio": audio_state,
         "catalog": {"ready": True, "stations": stations, "channels": channels},
         "last_refresh": None if latest is None else _refresh_summary(latest),
     }

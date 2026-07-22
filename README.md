@@ -5,12 +5,13 @@ the machine connected to the radio, then open it from a browser on your LAN or
 Tailscale network.
 
 The current build serves a health page, creates and manages the station-catalog
-database (stations, channels, schedules, tags) on first run, and controls the
-radio **receive-only** through an external `rigctld`: live status, server-sent
-events, and tuning over an HTTP API. **Not supported yet:** audio streaming and
-any web interface for listening or for browsing/editing the catalog — those
-arrive in later cards. The only radio operations that exist are get/set receive
-frequency and mode/passband; there is no transmit path of any kind.
+database (stations, channels, schedules, tags) on first run, controls the radio
+**receive-only** through an external `rigctld` (live status, server-sent
+events, tuning), and streams the radio's **receive audio** as near-live MP3
+over HTTP. **Not supported yet:** the web interface for listening and for
+browsing/editing the catalog — that arrives in later cards. The only radio
+operations that exist are get/set receive frequency and mode/passband; there is
+no transmit path of any kind, and nothing is ever recorded.
 
 ## License
 
@@ -67,6 +68,7 @@ Keys and defaults:
 | `db_path` | `~/.local/share/swler/swler.db` | Catalog database file (optional) |
 | `rigctld_host` | `127.0.0.1` | Where the external rigctld listens |
 | `rigctld_port` | `4532` | rigctld TCP port |
+| `audio_source` | unset | PipeWire/Pulse capture source; unset disables audio |
 
 The catalog database is created automatically on first run, at `db_path`
 (default `~/.local/share/swler/swler.db`, honoring `XDG_DATA_HOME`). It is empty
@@ -91,6 +93,12 @@ The API (same host/port as the web app):
   AM/USB/LSB/CW within 0.100–30.000 MHz; the response reports the read-back
   from the rig and whether it matched. If rigctld is down the app keeps running
   and reports `connected: false`, reconnecting automatically.
+- `GET /api/audio/stream` — the radio's receive audio as 24 kHz mono MP3
+  (48 kbps), playable in a browser or `mpv`. Requires the system `ffmpeg`
+  (with `libmp3lame`/`libpulse`) and `audio_source` set to the IC-7300 capture
+  source — find it with `pactl list sources short`. Encoding starts with the
+  first listener and stops ~10 s after the last (max 5). Volume is your
+  player's control; the server never records.
 
 ## Development
 

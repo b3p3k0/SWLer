@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
 from swler.api import router as api_router
+from swler.audio.service import AudioService
 from swler.catalog.db import initialize_database
 from swler.config import Settings
 from swler.radio.service import RadioService
@@ -40,10 +41,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.db = initialize_database(resolved)
         radio = RadioService(resolved)
         app.state.radio = radio
+        audio = AudioService(resolved, events=radio.events)
+        app.state.audio = audio
         radio.start()
         try:
             yield
         finally:
+            await audio.stop()  # before radio: radio closes the broadcaster
             await radio.stop()
 
     app = FastAPI(title=app_name, lifespan=lifespan)
