@@ -9,8 +9,10 @@ from importlib.metadata import version
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
+from swler.api import router as api_router
 from swler.catalog.db import initialize_database
 from swler.config import Settings
+from swler.radio.service import RadioService
 
 _HEALTH_PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -36,9 +38,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         app.state.db = initialize_database(resolved)
-        yield
+        radio = RadioService(resolved)
+        app.state.radio = radio
+        radio.start()
+        try:
+            yield
+        finally:
+            await radio.stop()
 
     app = FastAPI(title=app_name, lifespan=lifespan)
+    app.include_router(api_router)
 
     @app.get("/health")
     def health() -> dict[str, str]:

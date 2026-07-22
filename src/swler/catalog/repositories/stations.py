@@ -66,6 +66,12 @@ class StationRepository(Repository):
         ).fetchall()
         return [to_station(row) for row in rows]
 
+    def count_visible(self) -> int:
+        row = self._conn.execute(
+            "SELECT COUNT(*) FROM stations WHERE hidden = 0"
+        ).fetchone()
+        return int(row[0])
+
     def rename(self, station_id: int, name: str) -> None:
         """User edit to identity; detaches a source-backed station."""
         self._conn.execute(

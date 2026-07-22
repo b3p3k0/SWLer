@@ -11,8 +11,10 @@ SWLer is a single Python process built on FastAPI, served by Uvicorn. It runs on
 the host wired to an IC-7300 and is reached over HTTP from browsers on a trusted
 LAN or Tailscale network.
 
-Card 0 is the foundation: package scaffold, licensing, config loading, and a
-health endpoint/page. No radio, audio, catalog, or full UI yet.
+The current build has the scaffold and health page (Card 0), the SQLite catalog
+(Card 1), and receive-only radio integration with the first HTTP API surface
+(Card 2): live status, server-sent events, and tuning through an external
+`rigctld`. Audio and the full UI arrive in later cards.
 
 ## Architecture
 
@@ -35,15 +37,23 @@ Current modules (all under `src/swler/`, src layout):
   (UTC evaluation), and `repositories/` (one small repository per aggregate).
   The app lifespan calls `initialize_database(settings)` on startup and stores
   the `Database` handle on `app.state.db`.
+- `radio/` — receive-only rigctld integration: `client.py` (the typed wire
+  client and the **only** command path; four-command allowlist), `service.py`
+  (`RadioState`, serialized tune coordinator with latest-accepted semantics,
+  1 Hz poller, reconnect/backoff), `events.py` (generic named-event
+  broadcaster). The lifespan builds one `RadioService` on `app.state.radio`,
+  starts the poller, and tears everything down on shutdown.
+- `api/` — HTTP routers: `guards.py` (same-origin + JSON mutation guard),
+  `status.py` (`GET /api/status`), `radio.py` (`GET /api/events`,
+  `POST /api/tune`).
 
 The app version reported by `/health` is read once from installed package
 metadata (`importlib.metadata.version("swler")`), so the version lives only in
 `pyproject.toml`.
 
-**Planned module boundaries** (so files stay small as cards land): HTTP routers
-move to `src/swler/api/`, HTML views and templates to `src/swler/templates/`,
-radio control to `src/swler/radio/`, audio to `src/swler/audio/`, and catalog
-persistence to `src/swler/catalog/`. Nothing there exists yet.
+**Planned module boundaries** for the remaining cards: HTML views and templates
+go to `src/swler/templates/` and audio capture to `src/swler/audio/`. Those do
+not exist yet.
 
 ## Configuration
 
@@ -58,17 +68,110 @@ root mirrors the keys.
 | `port` | integer | `8073` | 1–65535 |
 | `log_level` | string | `info` | critical / error / warning / info / debug / trace |
 | `db_path` | string | `~/.local/share/swler/swler.db` | optional; `~` expanded, `XDG_DATA_HOME`-aware |
+| `rigctld_host` | string | `127.0.0.1` | must be a string |
+| `rigctld_port` | integer | `4532` | 1–65535 |
 
 Invalid values raise `ConfigError` at load time rather than starting with
-surprising settings. There are no radio or audio keys yet; they are added with
-the cards that need them.
+surprising settings. There are no audio keys yet; they are added with the card
+that needs them.
 
 ## Protocols
 
-**Planned.** Later cards talk to the radio through `rigctld` (Hamlib model 3073,
-19200 baud, PTT NONE — receive only) and capture receive audio from the IC-7300
-USB Audio CODEC via FFmpeg. None of that is implemented in Card 0, and no
-command path to the radio exists yet.
+### rigctld (receive only)
+
+SWLer talks to an **external** `rigctld` over TCP (`rigctld_host:rigctld_port`,
+default loopback `127.0.0.1:4532`). The service runs the IC-7300 as Hamlib
+model **3073** on the stable `/dev/serial/by-id` device at **19200 baud** with
+**PTT NONE**, and must run **without `--vfo`** (vfo mode changes the reply
+framing). SWLer always uses the Extended Response Protocol (`+` prefix), so
+every reply terminates with an `RPRT x` record. Verified against the installed
+Hamlib 4.6.5 (man page and a live dummy-backend check):
+
+| Send | Success reply (lines) |
+| --- | --- |
+| `+F <hz>` | `set_freq: <hz>` · `RPRT 0` |
+| `+f` | `get_freq:` · `Frequency: <hz>` · `RPRT 0` |
+| `+M <mode> <pb>` | `set_mode: <mode> <pb>` · `RPRT 0` |
+| `+m` | `get_mode:` · `Mode: <mode>` · `Passband: <pb>` · `RPRT 0` |
+
+Failure replies end with a negative `RPRT` code (mapped to `RigReportError`;
+common codes: −1 invalid parameter, −5 rig comm timeout, −6 IO, −8 protocol,
+−9 rejected). The parser is strict: exact echo line
+(including set-command arguments, so a corrupted echo is rejected), exact
+`Key: value` labels, base-10 integers, strict ASCII decoding, at most 8 lines
+per reply, 1024-byte line limit; anything else raises `RigProtocolError`. Bounds: connect timeout 3 s, per-
+command reply timeout 2 s.
+
+**Only four commands exist.** The client's single send path checks a frozen
+allowlist (`F f M m`) before touching the socket; there is no raw or generic
+command method, and nothing transmit-related (PTT, split, power, keying) can be
+encoded.
+
+**Discard on error.** Any failure of an in-flight request — timeout, EOF,
+oversize/malformed reply, RPRT error, or cancellation — closes and discards the
+connection before the error propagates. A connection is never reused after a
+failed exchange; the service reconnects (the poller with exponential backoff
+1 s → 30 s cap).
+
+**Tuning.** One lock serializes complete tune sequences (validate → set
+mode/passband → set frequency → read back both). Latest-accepted semantics: at
+most one executing and one pending request; a newer request replaces the
+pending one, whose caller gets `superseded`. An executing sequence is never
+cancelled mid-flight. Read-back mismatches are reported (`verified: false`),
+not retried. The 1 Hz status poller shares the tune lock and skips its tick
+during a tune.
+
+### Audio
+
+**Planned.** Card 3 captures the IC-7300 USB Audio CODEC via FFmpeg. Not
+implemented; the status envelope already reserves its `audio` slot.
+
+## HTTP API
+
+Served by the app itself; no auth, no CORS, trusted LAN/Tailscale only.
+
+**`GET /api/status`** — stable envelope; later cards extend values, never the
+shape:
+
+```json
+{
+  "radio":        {"connected", "frequency_hz", "mode", "passband_hz",
+                   "updated_at", "error"},
+  "audio":        null,
+  "catalog":      {"ready", "stations", "channels"},
+  "last_refresh": null | {"source", "season", "status", "started_at",
+                           "finished_at", "added", "updated", "skipped",
+                           "message"}
+}
+```
+
+`catalog.stations`/`catalog.channels` count only visible rows (a channel counts
+only when it and its parent station are unhidden). `last_refresh` is the most
+recent sync run; reading it never triggers a refresh.
+
+**`GET /api/events`** — server-sent events (`text/event-stream`). Named JSON
+events: `status` (radio state; also the initial frame on connect) and `tuning`
+(`tuned` with requested/readback/verified, or `superseded`); the name `catalog`
+is reserved for later cards. Heartbeat comment every 15 s. Slow subscribers
+drop their oldest queued events; disconnecting always unsubscribes.
+
+**`POST /api/tune`** — body `{"frequency_hz": int, "mode": "AM"|"USB"|"LSB"|
+"CW", "passband_hz"?: int}`. `passband_hz` may be omitted (approved per-mode
+default: AM 6000, USB/LSB 2400, CW 500) or must equal that value. Responses:
+
+- `200 {"status": "tuned", "requested": …, "readback": …, "verified": bool}`
+- `200 {"status": "superseded"}` — replaced by a newer request (normal)
+- `415` non-JSON body · `400` missing/malformed `Host` · `403` cross-origin
+- `422` validation failure (the radio is never touched)
+- `503` radio disconnected or shutting down · `502` rig error/protocol
+  violation/timeout during the sequence
+
+**Same-origin guard** (mutations only): `Content-Type` must be
+`application/json` (parameters like `charset` accepted). `Host` must be a bare,
+well-formed authority. A present `Origin` must be `http`/`https`, match the
+request scheme, carry no userinfo/query/fragment and no path beyond `/`, and
+its normalized host and effective port (defaults 80/443) must equal the `Host`
+authority. Requests without `Origin` (curl) pass.
 
 ## Data model
 
@@ -127,9 +230,11 @@ migration rolls back with no schema, data, `schema_migrations`, or
 
 ## Safety
 
-- Receive only. The design is read-only against the radio; there is no transmit
-  path. `rigctld` will run with PTT NONE and a command allowlist when radio
-  integration lands.
+- Receive only. The rigctld client can encode exactly four commands (get/set
+  frequency, get/set mode+passband); the allowlist is enforced in the client's
+  single send path and proven by tests, so no transmit-related command (PTT,
+  split, power, keying) can ever reach the radio. `rigctld` itself runs with
+  PTT NONE — belt and suspenders.
 - No authentication, no CORS, no built-in HTTPS. The server binds `0.0.0.0` by
   default and trusts the network. Run it on a LAN you control or over Tailscale.
 - Config values are validated before use.
@@ -154,9 +259,28 @@ Tests mirror the package under `tests/`:
   (`test_preservation.py`); UTC schedule evaluation incl. cross-midnight, Sun→Mon
   wrap, and validity dates (`test_schedule_eval.py`); startup lifespan and
   restart persistence (`test_startup.py`).
+- `tests/radio/` — an in-process fake rigctld speaking the exact extended
+  protocol with injectable misbehavior (`fake_rig.py`). Client round-trips,
+  error mapping, strict-parser rejections, and discard-on-error poison-proofing
+  (`test_client.py`); tune sequencing, latest-accepted concurrency, read-back
+  mismatch, cancellation/shutdown lifecycle, poll/reconnect (`test_service.py`);
+  broadcaster and SSE stream behavior (`test_events.py`). The fake asserts at
+  teardown that only allowlisted commands ever crossed the wire.
+- `tests/api/` — same-origin guard matrix (`test_guards.py`); status envelope
+  shape/counts/last-refresh (`test_status.py`); tune endpoint status codes,
+  SSE endpoint stream + disconnect cleanup, and the `/api/*` route allowlist
+  (`test_radio_api.py`).
 
 Run them with `.venv/bin/python -m pytest`. Lint with `.venv/bin/ruff check .`
 and type-check with `.venv/bin/mypy src`.
+
+**Hardware acceptance (2026-07-22).** The radio path was accepted against the
+real IC-7300: `rigctld -m 3073` on the stable by-id device (resolved to
+`/dev/ttyUSB0`), 19200 baud, `-P NONE`, no `--vfo`. `GET /api/status` reported
+the live state (9 930 000 Hz, AM, passband 6000); `POST /api/tune` to
+9 930 000 Hz AM returned `tuned` with matching read-back and `verified: true`;
+a bounded real SSE read carried the same fields; both processes shut down
+cleanly. No PTT command was or could be sent.
 
 ## Operations
 

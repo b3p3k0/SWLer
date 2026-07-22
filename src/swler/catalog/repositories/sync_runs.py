@@ -24,6 +24,12 @@ class SyncRunRepository(Repository):
         ).fetchone()
         return to_sync_run(row) if row is not None else None
 
+    def latest(self) -> SyncRun | None:
+        row = self._conn.execute(
+            "SELECT * FROM sync_runs ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        return to_sync_run(row) if row is not None else None
+
     def finish(
         self,
         run_id: int,

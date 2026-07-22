@@ -16,6 +16,7 @@ Licenses read from the installed package metadata in this environment
 | --- | --- | --- |
 | fastapi | 0.139.2 | MIT |
 | uvicorn | 0.51.0 | BSD-3-Clause |
+| pydantic | 2.13.4 | MIT |
 
 ### Direct development dependencies
 
@@ -25,6 +26,7 @@ Licenses read from the installed package metadata in this environment
 | httpx | 0.28.1 | BSD-3-Clause |
 | ruff | 0.15.22 | MIT |
 | mypy | 2.3.0 | MIT |
+| anyio | 4.14.2 | MIT |
 
 ### Transitive dependencies
 
@@ -41,9 +43,7 @@ not make. Flagged here so it is not mistaken for a permissive license.
 | Package | Version | License |
 | --- | --- | --- |
 | starlette | 1.3.1 | BSD-3-Clause |
-| pydantic | 2.13.4 | MIT |
 | pydantic-core | 2.46.4 | MIT |
-| anyio | 4.14.2 | MIT |
 | idna | 3.18 | BSD-3-Clause |
 | certifi | 2026.7.22 | MPL-2.0 |
 | typing-extensions | 4.16.0 | PSF-2.0 |

@@ -1,0 +1,78 @@
+import time
+from contextlib import closing
+
+from swler.catalog.repositories import (
+    ChannelRepository,
+    StationRepository,
+    SyncRunRepository,
+)
+
+
+def _wait_for_radio(client, timeout=3.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        body = client.get("/api/status").json()
+        if body["radio"]["connected"]:
+            return body
+        time.sleep(0.05)
+    raise AssertionError("radio never connected")
+
+
+def test_envelope_shape_is_stable(app_client):
+    client, _app = app_client
+    body = client.get("/api/status").json()
+    assert set(body) == {"radio", "audio", "catalog", "last_refresh"}
+    assert body["audio"] is None
+    assert set(body["catalog"]) == {"ready", "stations", "channels"}
+    assert body["catalog"]["ready"] is True
+    assert set(body["radio"]) == {
+        "connected",
+        "frequency_hz",
+        "mode",
+        "passband_hz",
+        "updated_at",
+        "error",
+    }
+    assert body["last_refresh"] is None
+
+
+def test_radio_section_reflects_rig(app_client, fake_rig):
+    client, _app = app_client
+    body = _wait_for_radio(client)
+    assert body["radio"]["frequency_hz"] == fake_rig.freq
+    assert body["radio"]["mode"] == fake_rig.mode
+
+
+def test_catalog_counts_visible_only(app_client):
+    client, app = app_client
+    with closing(app.state.db.connect()) as conn:
+        stations = StationRepository(conn)
+        channels = ChannelRepository(conn)
+        visible = stations.create("Visible", "user")
+        channels.add(visible.id, 5_000_000, "AM")
+        hidden_channel = channels.add(visible.id, 6_000_000, "AM")
+        channels.set_hidden(hidden_channel.id, True)
+        hidden_station = stations.create("Hidden", "user")
+        channels.add(hidden_station.id, 7_000_000, "AM")  # parent hidden
+        stations.set_hidden(hidden_station.id, True)
+    body = client.get("/api/status").json()
+    assert body["catalog"]["stations"] == 1
+    # Only the visible channel of the visible station counts.
+    assert body["catalog"]["channels"] == 1
+
+
+def test_last_refresh_reports_latest_sync_run(app_client):
+    client, app = app_client
+    with closing(app.state.db.connect()) as conn:
+        runs = SyncRunRepository(conn)
+        run = runs.start("eibi", season="A26")
+        runs.finish(run.id, status="success", added=5, skipped=2, message="ok")
+    body = client.get("/api/status").json()
+    refresh = body["last_refresh"]
+    assert refresh["source"] == "eibi"
+    assert refresh["season"] == "A26"
+    assert refresh["status"] == "success"
+    assert refresh["added"] == 5
+    assert refresh["skipped"] == 2
+    assert refresh["message"] == "ok"
+    assert refresh["finished_at"] is not None

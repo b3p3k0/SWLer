@@ -53,6 +53,15 @@ class ChannelRepository(Repository):
         ).fetchall()
         return [to_channel(row) for row in rows]
 
+    def count_visible(self) -> int:
+        """Visible channels whose parent station is also visible."""
+        row = self._conn.execute(
+            "SELECT COUNT(*) FROM channels c "
+            "JOIN stations s ON s.id = c.station_id "
+            "WHERE c.hidden = 0 AND s.hidden = 0"
+        ).fetchone()
+        return int(row[0])
+
     def edit_frequency_mode(self, channel_id: int, frequency_hz: int, mode: str) -> None:
         """User edit; detaches the station when the channel is source-owned.
 

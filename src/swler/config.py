@@ -16,6 +16,8 @@ DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8073
 DEFAULT_LOG_LEVEL = "info"
 DEFAULT_DB_FILENAME = "swler.db"
+DEFAULT_RIGCTLD_HOST = "127.0.0.1"
+DEFAULT_RIGCTLD_PORT = 4532
 
 # Log levels accepted by uvicorn.run(log_level=...).
 _VALID_LOG_LEVELS = frozenset(
@@ -34,6 +36,8 @@ class Settings:
     port: int = DEFAULT_PORT
     log_level: str = DEFAULT_LOG_LEVEL
     db_path: str | None = None
+    rigctld_host: str = DEFAULT_RIGCTLD_HOST
+    rigctld_port: int = DEFAULT_RIGCTLD_PORT
 
 
 def default_config_path() -> Path:
@@ -74,9 +78,11 @@ def _build_settings(data: dict[str, object]) -> Settings:
     return Settings(
         app_name=_as_str(data, "app_name", APP_NAME),
         host=_as_str(data, "host", DEFAULT_HOST),
-        port=_as_port(data),
+        port=_as_port(data, "port", DEFAULT_PORT),
         log_level=_as_log_level(data),
         db_path=_as_optional_str(data, "db_path"),
+        rigctld_host=_as_str(data, "rigctld_host", DEFAULT_RIGCTLD_HOST),
+        rigctld_port=_as_port(data, "rigctld_port", DEFAULT_RIGCTLD_PORT),
     )
 
 
@@ -96,12 +102,12 @@ def _as_optional_str(data: dict[str, object], key: str) -> str | None:
     return value
 
 
-def _as_port(data: dict[str, object]) -> int:
-    value = data.get("port", DEFAULT_PORT)
+def _as_port(data: dict[str, object], key: str, default: int) -> int:
+    value = data.get(key, default)
     if not isinstance(value, int) or isinstance(value, bool):
-        raise ConfigError(f"port must be an integer, got {type(value).__name__}")
+        raise ConfigError(f"{key} must be an integer, got {type(value).__name__}")
     if not 1 <= value <= 65535:
-        raise ConfigError(f"port must be between 1 and 65535, got {value}")
+        raise ConfigError(f"{key} must be between 1 and 65535, got {value}")
     return value
 
 

@@ -166,7 +166,7 @@ seeded. Source-update methods are single guarded statements (source-keyed row,
 non-user parent, not detached); channel edit+detach is transactional; the UTC
 evaluator rejects naive datetimes. No new dependencies (stdlib `sqlite3`).
 
-### Card 2 — Receive-only radio integration — PLANNED
+### Card 2 — Receive-only radio integration — COMPLETE
 
 Scope: a typed `rigctld` client, request serializer, validation, status poll,
 reconnect/backoff, and the status/events/tune endpoints.
@@ -174,6 +174,29 @@ reconnect/backoff, and the status/events/tune endpoints.
 Accept: fake-rig tests; malformed/error replies handled; concurrent
 serialization; read-back mismatch handling; no generic/raw endpoint; safe
 hardware read/tune; **never PTT**.
+
+Validation run (2026-07-22, post-review fixes): 131 tests pass (fake-rig
+client/service/events with exact-grammar allowlist proof, poll-backoff and
+worker-exception regressions, strengthened latest-accepted concurrency,
+non-ASCII and corrupted-echo poison-proofing, same-origin guard matrix with
+hardened Host parsing, strict tune body, status envelope, SSE stream +
+no-cache/no-buffering headers + disconnect cleanup, route allowlist); `ruff`
+and `mypy` clean. Strict exact-echo framing verified against the installed
+Hamlib 4.6.5 dummy backend (`rigctld -m 1`, no hardware). No-rigctld smoke
+over real HTTP: healthy app, `connected:false` envelope, SSE headers + initial
+frame via bounded `curl`, tune → 503, strict body → 422, degenerate Host →
+400, cross-origin → 403.
+
+Hardware acceptance (RA-performed, 2026-07-22): port 4532 confirmed free and
+the stable by-id device resolved to `/dev/ttyUSB0` with no owner; `rigctld -m
+3073` started on the by-id device at 19200 with `-P NONE` and no `--vfo`;
+SWLer started against scratch XDG data/config. Initial `GET /api/status`
+reported `connected: true`, 9 930 000 Hz, AM, passband 6000, `error: null`;
+`POST /api/tune` (9 930 000 Hz AM) returned 200 `tuned` with requested and
+readback both 9 930 000/AM/6000 and `verified: true`; the following status
+matched; a bounded real SSE read returned `event: status` with the same
+fields. SWLer and rigctld shut down cleanly, scratch data was deleted, and no
+PTT command was or could be sent.
 
 ### Card 3 — Receive-audio streaming — PLANNED
 
@@ -263,6 +286,7 @@ End-to-end checks HI runs to accept v1:
 
 ## 13. Current status
 
-Card 0 committed (`7da92e9`). Card 1 complete and validated, awaiting RA commit.
-Cards 2–7 planned with the scope and acceptance above. Working on branch `main`;
-no commits by the DA; no push to any remote.
+Cards 0–1 committed (`7da92e9`, `ab8faf3`). Card 2 fully complete — software
+validation plus the RA-performed hardware-safe acceptance — awaiting RA
+commit. Cards 3–7 planned with the scope and acceptance above. Working on
+branch `main`; no commits by the DA; no push to any remote.

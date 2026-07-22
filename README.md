@@ -4,11 +4,13 @@ A receive-only shortwave-listening web app for the Icom IC-7300. You run it on
 the machine connected to the radio, then open it from a browser on your LAN or
 Tailscale network.
 
-The current build is the v1 foundation: it serves a health page and `/health`
-endpoint, and it creates and manages the station-catalog database (stations,
-channels, schedules, tags) on first run. **Not supported yet:** radio control,
-audio streaming, and any interface for browsing or editing the catalog — those
-arrive in later cards, and until then the catalog is storage only.
+The current build serves a health page, creates and manages the station-catalog
+database (stations, channels, schedules, tags) on first run, and controls the
+radio **receive-only** through an external `rigctld`: live status, server-sent
+events, and tuning over an HTTP API. **Not supported yet:** audio streaming and
+any web interface for listening or for browsing/editing the catalog — those
+arrive in later cards. The only radio operations that exist are get/set receive
+frequency and mode/passband; there is no transmit path of any kind.
 
 ## License
 
@@ -63,10 +65,32 @@ Keys and defaults:
 | `port` | `8073` | TCP port |
 | `log_level` | `info` | One of: critical, error, warning, info, debug, trace |
 | `db_path` | `~/.local/share/swler/swler.db` | Catalog database file (optional) |
+| `rigctld_host` | `127.0.0.1` | Where the external rigctld listens |
+| `rigctld_port` | `4532` | rigctld TCP port |
 
 The catalog database is created automatically on first run, at `db_path`
 (default `~/.local/share/swler/swler.db`, honoring `XDG_DATA_HOME`). It is empty
 until later cards add stations.
+
+## Radio control
+
+SWLer does not open the serial port itself — run `rigctld` as its own service
+and point SWLer at it. For the IC-7300 (receive only, PTT disabled, no `--vfo`):
+
+```
+rigctld -m 3073 \
+  -r /dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_IC-7300_02028554-if00-port0 \
+  -s 19200 -P NONE -T 127.0.0.1 -t 4532
+```
+
+The API (same host/port as the web app):
+
+- `GET /api/status` — radio state plus catalog counts and the last refresh.
+- `GET /api/events` — server-sent events (`status`, `tuning`) with heartbeats.
+- `POST /api/tune` — JSON `{"frequency_hz": 9930000, "mode": "AM"}`; modes
+  AM/USB/LSB/CW within 0.100–30.000 MHz; the response reports the read-back
+  from the rig and whether it matched. If rigctld is down the app keeps running
+  and reports `connected: false`, reconnecting automatically.
 
 ## Development
 
