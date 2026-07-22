@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ app_name }}</title>
+<link rel="stylesheet" href="/static/css/app.css">
+<script type="module" src="/static/js/app.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="brand"><h1>{{ app_name }}</h1></div>
+  <nav class="topnav" aria-label="Primary">
+    <a href="#listen" data-tab="listen" aria-current="page">Listen</a>
+    <a href="#stations" data-tab="stations">Stations</a>
+    <a href="#settings" data-tab="settings">Settings</a>
+  </nav>
+  <div class="pills">
+    <span id="pill-radio" class="pill pill-down">radio: connecting…</span>
+    <span id="pill-sse" class="pill pill-warn" hidden>Reconnecting…</span>
+    <span id="pill-utc" class="pill">--:-- UTC</span>
+  </div>
+</header>
+
+<main id="main">
+  <section id="view-listen" class="view" aria-label="Listen">
+
+    <section class="hero" aria-label="Now listening">
+      <div class="hero-info">
+        <p class="hero-label">Now listening</p>
+        <p class="hero-name" id="hero-name">—</p>
+        <p class="hero-freq" id="hero-freq">—</p>
+      </div>
+      <div class="hero-play">
+        <button id="btn-listen" class="listen-btn" aria-pressed="false" disabled>
+          <span class="listen-icon" aria-hidden="true">▶</span>
+          <span id="listen-label">Listen</span>
+        </button>
+      </div>
+      <div class="hero-audio">
+        <div class="volume-row">
+          <label for="volume" class="visually-hidden">Volume</label>
+          <input id="volume" type="range" min="0" max="100" value="75">
+          <span id="volume-pct" aria-hidden="true">75%</span>
+        </div>
+        <p id="audio-status" class="audio-status">Audio: checking…</p>
+      </div>
+    </section>
+
+    <section class="onair" aria-label="On air now">
+      <div class="onair-head">
+        <h2>On air now</h2>
+        <input id="search" type="search"
+               placeholder="Search stations or frequencies"
+               aria-label="Search stations or frequencies">
+      </div>
+      <div class="chips" role="group" aria-label="Filter by category">
+        <button class="chip" data-tag="" aria-pressed="true">All</button>
+        {% for tag in category_tags %}
+        <button class="chip" data-tag="{{ tag }}" aria-pressed="false">{{ tag }}</button>
+        {% endfor %}
+      </div>
+      <div id="onair-list" class="cards"></div>
+      <p id="onair-empty" class="empty" hidden></p>
+    </section>
+
+    <details class="manual" id="manual-details" open>
+      <summary class="manual-head"><h2>Manual tuning</h2></summary>
+      <p class="manual-hint">Enter a frequency and tune</p>
+      <form id="tune-form">
+        <div class="freq-wrap">
+          <label for="freq" class="visually-hidden">Frequency in megahertz</label>
+          <input id="freq" inputmode="decimal" autocomplete="off" placeholder="9.930">
+          <span class="freq-unit" aria-hidden="true">MHz</span>
+        </div>
+        <div class="modes" role="group" aria-label="Mode">
+          <button type="button" class="mode" data-mode="AM" aria-pressed="true">AM</button>
+          <button type="button" class="mode" data-mode="USB" aria-pressed="false">USB</button>
+          <button type="button" class="mode" data-mode="LSB" aria-pressed="false">LSB</button>
+          <button type="button" class="mode" data-mode="CW" aria-pressed="false">CW</button>
+        </div>
+        <button type="submit" id="btn-tune" class="tune-btn">Tune</button>
+      </form>
+      <p id="tune-status" class="tune-status" role="status" aria-live="polite"></p>
+    </details>
+
+  </section>
+
+  <section id="view-stations" class="view" aria-label="Stations" hidden>
+    <h2>Stations</h2>
+    <p class="placeholder">
+      Station management arrives in a later update. Stations currently on the
+      air appear on the Listen tab.
+    </p>
+  </section>
+
+  <section id="view-settings" class="view" aria-label="Settings" hidden>
+    <h2>Settings</h2>
+    <dl class="settings-list">
+      <dt>Radio</dt><dd id="set-radio">—</dd>
+      <dt>Audio</dt><dd id="set-audio">—</dd>
+      <dt>Live updates</dt><dd id="set-sse">—</dd>
+      <dt>Version</dt><dd>{{ version }}</dd>
+    </dl>
+    <p class="placeholder">
+      Server settings are read from the configuration file on the host; there
+      is nothing to edit here yet.
+    </p>
+  </section>
+</main>
+
+<nav class="bottomnav" aria-label="Primary">
+  <a href="#listen" data-tab="listen" aria-current="page">
+    <span class="bn-icon" aria-hidden="true">🎧</span>Listen</a>
+  <a href="#stations" data-tab="stations">
+    <span class="bn-icon" aria-hidden="true">📡</span>Stations</a>
+  <a href="#settings" data-tab="settings">
+    <span class="bn-icon" aria-hidden="true">⚙</span>Settings</a>
+</nav>
+
+<template id="tpl-card">
+  <article class="card">
+    <div class="card-main">
+      <p class="card-name"></p>
+      <p class="card-freq"></p>
+      <p class="card-meta"></p>
+    </div>
+    <div class="card-side">
+      <span class="card-onair">On air</span>
+      <button class="card-tune">Tune</button>
+    </div>
+    <p class="card-schedule"></p>
+  </article>
+</template>
+
+</body>
+</html>

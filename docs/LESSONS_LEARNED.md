@@ -122,3 +122,24 @@ Concise notes from finished work so later cards don't re-solve the same things.
   order waiters, and gating `create_subprocess_exec` behind events, reproduces
   retirement/spawn-window races exactly; the six lifecycle regressions passed
   10/10 repeat runs.
+
+## Card 4
+
+- **Resolve template/static paths from the package, and prove the wheel.**
+  `Path(__file__)`-relative directories plus a build-and-install-into-a-
+  scratch-venv check (serving `GET /` from a foreign cwd) catches packaging
+  gaps that editable installs hide. Hatchling includes package data files by
+  default — verified, not assumed.
+- **Tri-state on-air must stay tri-state end to end.** `null` (no schedules)
+  is "unknown", and the UI shows only `true` under "On air now"; collapsing
+  null into either boolean silently lies about an empty catalog.
+- **Keep browser JS injection-free by construction.** `<template>` cloning +
+  `textContent` everywhere means there is nothing to audit; a grep for
+  `innerHTML`/`insertAdjacentHTML`/`eval` doubles as a test.
+- **Audio autoplay policies make "retry" a trap.** A rejected `play()` outside
+  a fresh gesture must surface "Tap Listen to resume" and clear the intent
+  flag; reconnect loops fight the browser and lose.
+- **Snap-confined headless Chromium is unreliable for SSE pages here.** It
+  wrote screenshots into its private tmp namespace and then hung repeatedly
+  even with isolated profiles; headless visual/DOM automation is recorded as
+  tooling-blocked and responsive checks are done by a human with devtools.

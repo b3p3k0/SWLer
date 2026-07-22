@@ -234,13 +234,31 @@ SWLer tuned and read back 9 930 000 Hz AM passband 6000 with
 written to disk; both services stopped cleanly and the scratch data was
 removed. Audible HI/browser playback remains pending final HI acceptance.
 
-### Card 4 — Responsive Listen interface — PLANNED
+### Card 4 — Responsive Listen interface — COMPLETE (software; responsive/manual checks pending)
 
 Scope: the approved desktop/mobile visuals, SSE wiring, explicit Listen tap,
 search/filter shell, on-air cards, manual tune, errors, and accessibility.
 
 Accept: layouts at 390 / 768 / 1440; 44 px touch targets; keyboard/focus support;
 no overflow; **no knobs/meters/waterfall/amateur/transmit** UI.
+
+Validation run (2026-07-22, post-review polish): 172 tests pass (Listen page
+shell incl. the polite tune live region and the valid `<details>`/`<summary>`
+manual-tuning disclosure; forbidden-UI scan; static assets + no external
+references; static-source assertions for token-guarded `aria-busy`, Continuous
+schedules, and overflow hardening; stations projection with visibility
+filtering and tri-state on-air; existing suites); `ruff`/`mypy` clean. `jinja2==3.1.6` added as an exact direct pin (BSD-3-Clause; MarkupSafe
+3.0.3 transitive, from installed metadata). Wheel built and installed into a
+scratch venv: `GET /`, static assets, and `/api/stations` all served from a
+foreign working directory (templates/static resolve from the package and ship
+in the wheel). Dummy-rig + no-audio HTTP smoke: live status through
+`rigctld -m 1`, tune 9 930 000 Hz AM `verified: true`, audio honestly
+`unconfigured`, empty catalog with `Cache-Control: no-store`. **Tooling
+limitation:** snap-confined headless Chromium hung repeatedly on this SSE page
+(screenshots also land in its private tmp), so automated visual/DOM renders at
+390/768/1440, overflow inspection, and tap-target measurement are recorded as
+untested here — they fall to RA alternative tooling or the manual HI browser
+pass, which also covers audible playback.
 
 ### Card 5 — Station management — PLANNED
 
@@ -314,8 +332,9 @@ End-to-end checks HI runs to accept v1:
 
 ## 13. Current status
 
-Cards 0–2 committed (`7da92e9`, `ab8faf3`, `b1b7a41`). Card 3 complete — RA
-code review and the RA pipe-only real-source check both passed — awaiting RA
-commit; audible HI/browser playback remains for final HI acceptance. Cards
-4–7 planned with the scope and acceptance above. Working on branch `main`; no
+Cards 0–3 committed (`7da92e9`, `ab8faf3`, `b1b7a41`, `c650320`). Card 4
+complete in software, awaiting RA code review plus the responsive/manual
+browser checks (headless Chromium automation was tooling-blocked); audible
+HI/browser playback from Card 3 also remains for final HI acceptance. Cards
+5–7 planned with the scope and acceptance above. Working on branch `main`; no
 commits by the DA; no push to any remote.

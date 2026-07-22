@@ -154,10 +154,11 @@ class AudioService:
             self._apply(listeners=count)
             if count == 1:
                 # Wake only on the real zero→one demand transition. The
-                # supervisor idles on the wake signal only at zero demand
-                # (retirement gate, spawn-failure wait), so 1→2 registrations
-                # never need it — and must not defeat an active failure
-                # backoff while an existing listener holds an erroring stream.
+                # supervisor also waits on this signal during failure backoff
+                # with listeners present, so a 1→2 registration must stay
+                # silent — waking there would defeat the supervised backoff.
+                # Zero→one is the only transition that changes the demand
+                # answer for a supervisor idling with no listeners.
                 self._wake.set()
             return listener
 

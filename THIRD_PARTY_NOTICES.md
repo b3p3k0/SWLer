@@ -17,6 +17,7 @@ Licenses read from the installed package metadata in this environment
 | fastapi | 0.139.2 | MIT |
 | uvicorn | 0.51.0 | BSD-3-Clause |
 | pydantic | 2.13.4 | MIT |
+| jinja2 | 3.1.6 | BSD-3-Clause |
 
 ### Direct development dependencies
 
@@ -44,6 +45,7 @@ not make. Flagged here so it is not mistaken for a permissive license.
 | --- | --- | --- |
 | starlette | 1.3.1 | BSD-3-Clause |
 | pydantic-core | 2.46.4 | MIT |
+| markupsafe | 3.0.3 | BSD-3-Clause |
 | idna | 3.18 | BSD-3-Clause |
 | certifi | 2026.7.22 | MPL-2.0 |
 | typing-extensions | 4.16.0 | PSF-2.0 |

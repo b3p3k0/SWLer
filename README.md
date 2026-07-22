@@ -4,14 +4,15 @@ A receive-only shortwave-listening web app for the Icom IC-7300. You run it on
 the machine connected to the radio, then open it from a browser on your LAN or
 Tailscale network.
 
-The current build serves a health page, creates and manages the station-catalog
-database (stations, channels, schedules, tags) on first run, controls the radio
-**receive-only** through an external `rigctld` (live status, server-sent
-events, tuning), and streams the radio's **receive audio** as near-live MP3
-over HTTP. **Not supported yet:** the web interface for listening and for
-browsing/editing the catalog — that arrives in later cards. The only radio
-operations that exist are get/set receive frequency and mode/passband; there is
-no transmit path of any kind, and nothing is ever recorded.
+The current build serves the responsive Listen web interface, creates and
+manages the station-catalog database (stations, channels, schedules, tags) on
+first run, controls the radio **receive-only** through an external `rigctld`
+(live status, server-sent events, tuning), and streams the radio's **receive
+audio** as near-live MP3 over HTTP. **Not supported yet:** adding or editing
+stations in the catalog — station management and the seed catalog arrive in
+later cards, so the station list starts empty. The only radio operations that
+exist are get/set receive frequency and mode/passband; there is no transmit
+path of any kind, and nothing is ever recorded.
 
 ## License
 
@@ -88,7 +89,8 @@ rigctld -m 3073 \
 The API (same host/port as the web app):
 
 - `GET /api/status` — radio state plus catalog counts and the last refresh.
-- `GET /api/events` — server-sent events (`status`, `tuning`) with heartbeats.
+- `GET /api/events` — server-sent events (`status`, `tuning`, `audio`) with
+  heartbeats.
 - `POST /api/tune` — JSON `{"frequency_hz": 9930000, "mode": "AM"}`; modes
   AM/USB/LSB/CW within 0.100–30.000 MHz; the response reports the read-back
   from the rig and whether it matched. If rigctld is down the app keeps running
@@ -99,6 +101,19 @@ The API (same host/port as the web app):
   source — find it with `pactl list sources short`. Encoding starts with the
   first listener and stops ~10 s after the last (max 5). Volume is your
   player's control; the server never records.
+- `GET /api/stations` — read-only station list with a per-channel on-air flag,
+  used by the web interface.
+
+## The web interface
+
+Open `http://<host>:8073/` in a browser. The Listen tab shows what the radio is
+tuned to, an explicit **Listen** button for audio (volume is local to your
+device), cards for cataloged stations currently on the air with one-tap Tune,
+search and category filters, and manual AM/USB/LSB/CW tuning. Desktop uses top
+navigation; phones get a bottom Listen/Stations/Settings bar. Everything
+updates live; tuning from any device is reflected on all of them. The catalog
+starts empty — station seeds arrive in a later update, so use manual tuning
+until then.
 
 ## Development
 

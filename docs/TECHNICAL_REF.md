@@ -11,10 +11,11 @@ SWLer is a single Python process built on FastAPI, served by Uvicorn. It runs on
 the host wired to an IC-7300 and is reached over HTTP from browsers on a trusted
 LAN or Tailscale network.
 
-The current build has the scaffold and health page (Card 0), the SQLite catalog
-(Card 1), receive-only radio integration with the HTTP API surface (Card 2),
-and near-live receive-audio streaming through one supervised FFmpeg encoder
-(Card 3). The web UI arrives in later cards.
+The current build has the scaffold (Card 0), the SQLite catalog (Card 1),
+receive-only radio integration with the HTTP API surface (Card 2), near-live
+receive-audio streaming through one supervised FFmpeg encoder (Card 3), and
+the responsive Listen web interface (Card 4). Station management and catalog
+seeds arrive in later cards.
 
 ## Architecture
 
@@ -51,7 +52,12 @@ Current modules (all under `src/swler/`, src layout):
   radio's event broadcaster.
 - `api/` — HTTP routers: `guards.py` (same-origin + JSON mutation guard),
   `status.py` (`GET /api/status`), `radio.py` (`GET /api/events`,
-  `POST /api/tune`), `audio.py` (`GET /api/audio/stream`).
+  `POST /api/tune`), `audio.py` (`GET /api/audio/stream`), `stations.py`
+  (read-only `GET /api/stations`), `ui.py` (`GET /` renders the Listen page).
+- `templates/` + `static/` — the Listen interface: one Jinja2 page
+  (`listen.html`) and vanilla CSS/JS modules (`state`, `radio`, `audio`,
+  `stations`, `app`). Both directories resolve from the installed package
+  path (never the working directory) and ship inside the wheel.
 
 The app version reported by `/health` is read once from installed package
 metadata (`importlib.metadata.version("swler")`), so the version lives only in
@@ -225,6 +231,36 @@ default: AM 6000, USB/LSB 2400, CW 500) or must equal that value. Responses:
 - `503` radio disconnected or shutting down · `502` rig error/protocol
   violation/timeout during the sequence
 
+**`GET /api/stations`** — read-only projection for the Listen view, evaluated
+against one request-consistent UTC instant; `Cache-Control: no-store` because
+`on_air` is time-dependent. Visible stations/channels/schedules only:
+
+```json
+{"stations": [{"id", "name", "country", "tags": [...],
+  "channels": [{"id", "frequency_hz", "mode", "label", "on_air",
+                 "schedules": [{"days_mask", "start_min", "end_min",
+                                 "valid_from", "valid_to"}]}]}]}
+```
+
+`on_air` is tri-state: `true` (a schedule is active now), `false` (schedules
+exist, none active), `null` (no schedules — unknown, never implied on-air).
+Mutations arrive in Card 5.
+
+**`GET /`** — the server-rendered Listen page (Jinja2, autoescaped). One page,
+three client-side views (Listen / Stations / Settings; hash-routed): desktop
+compact top navigation, mobile fixed bottom navigation. The client is vanilla
+ES modules with a small store fed by `/api/status`, `/api/stations`, and the
+SSE stream — SSE `status` frames are authoritative across devices. The Listen
+view shows only channels with `on_air: true` under "On air now", honest
+empty/loading/error states otherwise. Dynamic text is rendered exclusively via
+`textContent`/`<template>` cloning (no HTML injection); no external assets are
+referenced. Audio playback is owned by the explicit Listen tap (user gesture);
+across encoder `error → running` transitions the player reconnects only while
+the user still wants audio, a rejected `play()` shows "Tap Listen to resume"
+instead of retry loops, and Stop/`pagehide` tears the stream down. Tune
+feedback covers pending, verified, read-back mismatch, superseded, and
+422/502/503 errors.
+
 **Same-origin guard** (mutations only): `Content-Type` must be
 `application/json` (parameters like `charset` accepted). `Host` must be a bare,
 well-formed authority. A present `Origin` must be `http`/`https`, match the
@@ -329,7 +365,11 @@ Tests mirror the package under `tests/`:
   shape/counts/last-refresh (`test_status.py`); tune endpoint status codes,
   SSE endpoint stream + disconnect cleanup, and the `/api/*` route allowlist
   (`test_radio_api.py`); audio endpoint precedence/limit/headers/leak-free
-  failure/disconnect cleanup (`test_audio_api.py`).
+  failure/disconnect cleanup (`test_audio_api.py`); Listen page shell,
+  forbidden-UI scan, static assets, and no external references
+  (`test_ui.py`); the stations projection incl. visibility filtering and
+  tri-state `on_air` (`test_stations_api.py`). Browser JavaScript has no Node
+  test rig by design; it is kept small and validated by manual browser checks.
 - `tests/audio/` — fake encoder subprocesses (steady, burst-exit, stderr
   spammer, SIGTERM-ignorer, silent) driving the supervisor: start-on-first-
   listener, newest-data bounds, listener limit, idle stop and its races,
