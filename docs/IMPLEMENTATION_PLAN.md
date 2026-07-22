@@ -295,13 +295,55 @@ headless Chromium is not retried, so responsive renders at 390/768/1440,
 overflow, and tap-target checks fall to RA tooling or the manual HI browser
 pass.
 
-### Card 6 — Seed catalog and manual refresh — PLANNED
+### Card 6 — Seed catalog and manual refresh — COMPLETE (software; browser/HI checks pending)
 
 Scope: first return the exact 40–60 channel manifest for RA approval, then the
 first-run seed and the transactional EiBi adapter (per §7).
 
 Accept: attribution/licensing; verification dates; skip summary; zero-change on
 malformed input; preservation; hidden survives; **no automatic network** access.
+
+Validation run (2026-07-22, post-RA correction pass 2): 263 tests pass. Seeding
+installs the approved 47-channel / 19-station starter set (idempotent; optional
+Priyom resource may be absent; survives a pre-existing custom station). The EiBi
+engine derives the season around last-Sunday boundaries, parses the real A26
+file in two tiers (structural fatal / row-level counted; the live file's
+malformed `28021` stop is an isolated counted skip, not fatal), curates by
+per-selector alias/lang/target with caps and deterministic ranking, and merges
+in one transaction preserving custom records/notes/user tags/hidden. RA-found
+defects corrected and regression-proven: a **detached** station's entire subtree
+is skipped by the merge — changed/removed source rows leave a logical dump of
+that subtree identical; a **>20% semantic-invalid candidate** file is fatal and
+writes nothing (exactly 20% allowed, boundary-tested; unmatched rows are not
+candidates; deliberate inactive/season/day-marker/digital exclusions are
+candidates but never invalid; the official A26 passes untouched); the refresh
+body must be syntactically valid, exactly-empty `{}` (malformed/array/null/
+scalar/extra-key bodies get 422 before the lock and before any fetch); and
+`default_fetch` allows only the exact
+`http://www.eibispace.de/dx/sked-[ab][0-9]{2}.csv` URL shape, rejecting
+everything else before any network I/O (tested without network). A canonical
+station absent from the season file stages empty: its visible source channels
+are hidden (reversible), user-hidden children and the station row untouched —
+documented and tested. A second RA pass hardened the parser grammar: raw HHMM
+components validate before conversion (impossible minutes never normalize);
+frequencies must be finite and inside the 100 kHz..30 MHz CHECK band (an
+out-of-band row classifies invalid instead of raising a raw sqlite error);
+explicit dates resolve only within the season's own years (cross-year B-season
+leap days work; out-of-season P=1 window dates take the nearest season year —
+the strict in-season-only alternative would have invalidated ~40% of official
+A26 candidates); and deliberate day tokens are recognized by explicit families
+(`1.Sa`, `Last7`, `MF-15`, `15Sep`, `Test`/`Tests`/`spur`), so malformed
+numeric/mixed tokens count toward the >20% gate. Every failure class (fetch, parse, plausibility,
+invalid-rate) is proven zero-write by a full `iterdump` fingerprint, including
+`sync_runs`. `POST /api/sources/eibi/refresh` returns 200/409/422/502 under the
+same-origin guard and publishes `event: catalog`; `last_refresh` gained an
+explicit `hidden` count. Migration v2 adds `app_meta` and `sync_runs.hidden`.
+The wheel ships the three JSON data resources; a live-server smoke confirmed
+first-run seeding, the HI signal WTWW 9.930 MHz AM, and a guard-rejected refresh
+leaving the database byte-identical. CHU is documented as excluded (service
+ceased 2026-06-22). No test or code path touches the network; the fetcher is
+injected in tests. Browser responsive/keyboard checks remain the manual HI pass
+(headless Chromium still tooling-blocked, not retried).
 
 ### Card 7 — Native service, documentation, and final QA — PLANNED
 
@@ -357,9 +399,9 @@ End-to-end checks HI runs to accept v1:
 
 ## 13. Current status
 
-Cards 0–4 committed (`7da92e9`, `ab8faf3`, `b1b7a41`, `c650320`, `933764e`).
-Card 5 complete in software, awaiting RA code review plus the responsive/manual
-browser checks (headless Chromium automation remains tooling-blocked); audible
-HI/browser playback from Card 3 also remains for final HI acceptance. Cards
-6–7 planned with the scope and acceptance above. Working on branch `main`; no
-commits by the DA; no push to any remote.
+Cards 0–5 committed (`7da92e9`, `ab8faf3`, `b1b7a41`, `c650320`, `933764e`,
+`995191a`). Card 6 complete in software, awaiting RA code review plus the
+responsive/manual browser checks (headless Chromium automation remains
+tooling-blocked); audible HI/browser playback from Card 3 also remains for
+final HI acceptance. Card 7 planned with the scope and acceptance above.
+Working on branch `main`; no commits by the DA; no push to any remote.

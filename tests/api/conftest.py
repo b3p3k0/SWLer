@@ -35,10 +35,13 @@ def fake_rig():
 
 @pytest.fixture
 def app_client(tmp_path, fake_rig):
+    # seed_catalog=False keeps the generic fixture's catalog empty; seeding is
+    # exercised on its own in tests/catalog/test_seed.py.
     settings = Settings(
         db_path=str(tmp_path / "swler.db"),
         rigctld_host=fake_rig.host,
         rigctld_port=fake_rig.port,
+        seed_catalog=False,
     )
     app = create_app(settings)
     with TestClient(app) as client:
@@ -52,6 +55,7 @@ def offline_client(tmp_path):
         db_path=str(tmp_path / "swler.db"),
         rigctld_host="127.0.0.1",
         rigctld_port=1,  # reserved port, nothing listens; refused immediately
+        seed_catalog=False,
     )
     app = create_app(settings)
     with TestClient(app) as client:

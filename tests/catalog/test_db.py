@@ -10,15 +10,19 @@ _TABLES = {
     "station_tags",
     "sync_runs",
     "schema_migrations",
+    "app_meta",
 }
 
 
 def test_empty_db_schema_and_pragmas(conn):
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert _TABLES <= tables
-    assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 1
+    assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 2
+    # Card 6 added the hidden count column to sync_runs.
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(sync_runs)")}
+    assert "hidden" in columns
     for table in _TABLES:
         assert conn.execute(f"SELECT COUNT(*) FROM {table} ").fetchone()[0] >= 0
 

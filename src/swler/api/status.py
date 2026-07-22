@@ -47,6 +47,7 @@ def _refresh_summary(run: SyncRun) -> dict[str, object]:
         "finished_at": run.finished_at,
         "added": run.added,
         "updated": run.updated,
+        "hidden": run.hidden,
         "skipped": run.skipped,
         "message": run.message,
     }

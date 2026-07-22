@@ -1,7 +1,8 @@
 """Settings loaded from ``~/.config/swler/config.toml``.
 
 All keys are optional; anything omitted falls back to the approved defaults.
-No radio or audio settings exist yet; those arrive with later cards.
+Covers the server, catalog database, rigctld connection, audio capture source,
+and first-run catalog seeding.
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ class Settings:
     rigctld_host: str = DEFAULT_RIGCTLD_HOST
     rigctld_port: int = DEFAULT_RIGCTLD_PORT
     audio_source: str | None = None
+    seed_catalog: bool = True
 
 
 def default_config_path() -> Path:
@@ -85,7 +87,15 @@ def _build_settings(data: dict[str, object]) -> Settings:
         rigctld_host=_as_str(data, "rigctld_host", DEFAULT_RIGCTLD_HOST),
         rigctld_port=_as_port(data, "rigctld_port", DEFAULT_RIGCTLD_PORT),
         audio_source=_as_optional_nonblank_str(data, "audio_source"),
+        seed_catalog=_as_bool(data, "seed_catalog", default=True),
     )
+
+
+def _as_bool(data: dict[str, object], key: str, *, default: bool) -> bool:
+    value = data.get(key, default)
+    if not isinstance(value, bool):
+        raise ConfigError(f"{key} must be a boolean, got {type(value).__name__}")
+    return value
 
 
 def _as_str(data: dict[str, object], key: str, default: str) -> str:

@@ -79,6 +79,20 @@ def test_invalid_db_path_rejected(tmp_path):
         load_settings(config)
 
 
+def test_seed_catalog_defaults_true_and_parses(tmp_path):
+    assert load_settings(tmp_path / "missing.toml").seed_catalog is True
+    config = tmp_path / "config.toml"
+    config.write_text("seed_catalog = false\n")
+    assert load_settings(config).seed_catalog is False
+
+
+def test_invalid_seed_catalog_rejected(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text('seed_catalog = "yes"\n')
+    with pytest.raises(ConfigError, match="boolean"):
+        load_settings(config)
+
+
 def test_audio_source_loads_and_defaults_to_none(tmp_path):
     config = tmp_path / "config.toml"
     config.write_text('audio_source = "alsa_input.usb-thing.analog-stereo"\n')

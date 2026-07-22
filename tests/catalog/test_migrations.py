@@ -17,6 +17,8 @@ def test_fresh_init_at_latest_version(conn):
 
 
 def test_backup_before_migration(db, monkeypatch):
+    current = migrations.MIGRATIONS[-1].version
+    nxt = current + 1
     with closing(db.connect()) as seed:
         seed.execute("INSERT INTO tags (name, created_at) VALUES ('seed', 't')")
 
@@ -24,16 +26,16 @@ def test_backup_before_migration(db, monkeypatch):
         c.execute("CREATE TABLE extra (id INTEGER PRIMARY KEY)")
 
     monkeypatch.setattr(
-        migrations, "MIGRATIONS", migrations.MIGRATIONS + (Migration(2, add_table),)
+        migrations, "MIGRATIONS", migrations.MIGRATIONS + (Migration(nxt, add_table),)
     )
     with closing(db.connect()) as conn:
         migrate(conn, db.path)
-        assert current_version(conn) == 2
+        assert current_version(conn) == nxt
 
     backups = list(db.path.parent.glob(db.path.name + ".bak-*"))
     assert len(backups) == 1
     with closing(sqlite3.connect(backups[0])) as backup:
-        assert backup.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert backup.execute("PRAGMA user_version").fetchone()[0] == current
         assert backup.execute("SELECT COUNT(*) FROM tags").fetchone()[0] == 1
         missing = backup.execute(
             "SELECT name FROM sqlite_master WHERE name = 'extra'"
@@ -51,6 +53,7 @@ def test_backup_collision_does_not_overwrite(db):
 
 
 def test_rollback_on_failed_migration(db, monkeypatch):
+    current = migrations.MIGRATIONS[-1].version
     with closing(db.connect()) as seed:
         seed.execute("INSERT INTO tags (name, created_at) VALUES ('keep', 't')")
 
@@ -59,13 +62,15 @@ def test_rollback_on_failed_migration(db, monkeypatch):
         raise RuntimeError("boom")
 
     monkeypatch.setattr(
-        migrations, "MIGRATIONS", migrations.MIGRATIONS + (Migration(2, failing),)
+        migrations,
+        "MIGRATIONS",
+        migrations.MIGRATIONS + (Migration(current + 1, failing),),
     )
     with closing(db.connect()) as conn:
         with pytest.raises(RuntimeError):
             migrate(conn, db.path)
-        assert current_version(conn) == 1
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert current_version(conn) == current
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == current
         assert (
             conn.execute("SELECT name FROM sqlite_master WHERE name = 'broken'").fetchone()
             is None

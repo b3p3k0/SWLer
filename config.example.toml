@@ -20,3 +20,7 @@ rigctld_port = 4532
 # audio). Re-discover after hardware changes with: pactl list sources short
 # Unset means audio streaming is disabled (no source is ever auto-selected).
 audio_source = "alsa_input.usb-Burr-Brown_from_TI_USB_Audio_CODEC-00.analog-stereo"
+
+# Seed the curated starter catalog on the first run against an unseeded
+# database. Set false to start with an empty catalog.
+seed_catalog = true

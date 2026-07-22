@@ -46,6 +46,14 @@ def test_listen_page_shell(app_client):
     assert 'id="tpl-channel-editor"' in body
     assert 'id="tpl-schedule-editor"' in body
     assert "Station management arrives" not in body  # placeholder removed
+    # Card 6 Settings: manual EiBi refresh with attribution and a live region.
+    assert 'id="btn-refresh-eibi"' in body
+    assert 'id="set-last-refresh"' in body
+    assert (
+        '<p id="refresh-status" class="tune-status" role="status" aria-live="polite">'
+        in body
+    )
+    assert "EiBi" in body and "Priyom" in body and "CC BY-NC-SA" in body
     # Tune feedback is a real polite live region.
     assert '<p id="tune-status" class="tune-status" role="status" aria-live="polite">' in body
     # Manual tuning is a semantic disclosure; the summary holds exactly one
@@ -90,7 +98,10 @@ def test_static_assets_served(app_client):
     css = client.get("/static/css/app.css")
     assert css.status_code == 200
     assert "text/css" in css.headers["content-type"]
-    for name in ("app", "state", "radio", "audio", "stations", "manage", "station_form"):
+    for name in (
+        "app", "state", "radio", "audio", "stations", "manage",
+        "station_form", "sources",
+    ):
         js = client.get(f"/static/js/{name}.js")
         assert js.status_code == 200, name
         assert "javascript" in js.headers["content-type"]

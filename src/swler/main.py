@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from importlib.metadata import version
 from pathlib import Path
 
 from fastapi import FastAPI
 from starlette.staticfiles import StaticFiles
 
+import threading
+
 from swler.api import router as api_router
 from swler.audio.service import AudioService
 from swler.catalog.db import initialize_database
+from swler.catalog.seed import apply_seed
 from swler.config import Settings
 from swler.radio.service import RadioService
 
@@ -27,7 +30,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        app.state.db = initialize_database(resolved)
+        database = initialize_database(resolved)
+        app.state.db = database
+        if resolved.seed_catalog:
+            with closing(database.connect()) as conn:  # bundled only; no network
+                apply_seed(conn)
+        app.state.refresh_lock = threading.Lock()
         radio = RadioService(resolved)
         app.state.radio = radio
         audio = AudioService(resolved, events=radio.events)

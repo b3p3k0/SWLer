@@ -4,6 +4,7 @@ import { connectEvents, fetchStations, fetchStatus, store, subscribe } from "./s
 import { initAudio } from "./audio.js";
 import { initManage } from "./manage.js";
 import { initRadio } from "./radio.js";
+import { initSources } from "./sources.js";
 import { initStationForm } from "./station_form.js";
 import { initStations } from "./stations.js";
 
@@ -49,6 +50,7 @@ initAudio();
 initStations();
 initStationForm();
 initManage();
+initSources();
 subscribe(renderConnection);
 renderTabs();
 connectEvents();

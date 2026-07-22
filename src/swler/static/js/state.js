@@ -4,6 +4,7 @@
 export const store = {
   radio: null,        // RadioState from /api/status + SSE "status"
   audio: null,        // AudioState from /api/status + SSE "audio"
+  lastRefresh: null,  // last_refresh summary from /api/status
   stations: [],       // /api/stations projection
   stationsLoaded: false,
   stationsError: null,
@@ -25,7 +26,7 @@ export async function fetchStatus() {
   try {
     const response = await fetch("/api/status");
     const body = await response.json();
-    update({ radio: body.radio, audio: body.audio });
+    update({ radio: body.radio, audio: body.audio, lastRefresh: body.last_refresh });
   } catch {
     /* SSE reconnect handling surfaces connectivity problems */
   }
@@ -52,6 +53,11 @@ export function connectEvents() {
   });
   source.addEventListener("tuning", (event) => {
     update({ tuning: JSON.parse(event.data) });
+  });
+  source.addEventListener("catalog", () => {
+    // A refresh merged: pull the fresh catalog and status.
+    fetchStations();
+    fetchStatus();
   });
   source.onopen = () => {
     update({ sse: "open" });

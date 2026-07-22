@@ -5,18 +5,19 @@ the machine connected to the radio, then open it from a browser on your LAN or
 Tailscale network.
 
 The current build serves the responsive Listen and Stations web interface,
-creates and manages the station-catalog database (stations, channels, schedules,
-tags) on first run, controls the radio **receive-only** through an external
-`rigctld` (live status, server-sent events, tuning), and streams the radio's
-**receive audio** as near-live MP3 over HTTP. The catalog starts empty; the
-seed catalog and source refresh arrive in a later card. The only radio
-operations that exist are get/set receive frequency and mode/passband; there is
-no transmit path of any kind, and nothing is ever recorded.
+creates the station-catalog database (stations, channels, schedules, tags) on
+first run and seeds it with a curated 47-channel starter set, refreshes the
+EiBi-sourced records on demand from the Settings tab (never automatically),
+controls the radio **receive-only** through an external `rigctld` (live status,
+server-sent events, tuning), and streams the radio's **receive audio** as
+near-live MP3 over HTTP. The only radio operations that exist are get/set
+receive frequency and mode/passband; there is no transmit path of any kind, and
+nothing is ever recorded.
 
 ## License
 
 GPL-3.0-only. The full text is in [LICENSE](LICENSE). Third-party dependency
-licenses and planned data-source terms are in
+licenses and data-source terms are in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Requirements
@@ -69,10 +70,11 @@ Keys and defaults:
 | `rigctld_host` | `127.0.0.1` | Where the external rigctld listens |
 | `rigctld_port` | `4532` | rigctld TCP port |
 | `audio_source` | unset | PipeWire/Pulse capture source; unset disables audio |
+| `seed_catalog` | `true` | Seed the curated starter catalog on first run |
 
 The catalog database is created automatically on first run, at `db_path`
-(default `~/.local/share/swler/swler.db`, honoring `XDG_DATA_HOME`). It is empty
-until later cards add stations.
+(default `~/.local/share/swler/swler.db`, honoring `XDG_DATA_HOME`), and seeded
+once with the curated starter set unless `seed_catalog = false`.
 
 ## Radio control
 
@@ -105,6 +107,8 @@ The API (same host/port as the web app):
 - `POST /api/stations`, `PATCH`/`DELETE /api/stations/{id}`,
   `POST /api/stations/{id}/restore` — station management (create, edit,
   delete-or-hide, restore); JSON, same-origin only.
+- `POST /api/sources/eibi/refresh` — manual EiBi refresh (body exactly `{}`;
+  same-origin only). Never runs automatically; any failure writes nothing.
 
 ## The web interface
 
@@ -120,8 +124,15 @@ and optional UTC schedules, edit it, add category tags and notes, hide or
 restore records, and permanently delete your own custom stations (with
 confirmation). Records that came from a catalog source can be hidden but not
 deleted, and editing their identity, frequency, or mode detaches them so a
-future source refresh won't overwrite your changes. The catalog starts empty —
-add stations here or use manual tuning until the seed catalog lands.
+future source refresh won't overwrite your changes.
+
+On first run the catalog is seeded with a curated 47-channel starter set
+(shortwave broadcasters, time signals, HF aviation and utilities, numbers, and
+a pirate watch). The Settings tab has a **Refresh EiBi schedules** button that
+fetches the current EiBi season file on demand and updates the source-backed
+records — it never runs automatically and never overwrites your custom
+stations, notes, tags, hidden flags, or detached records. Set `seed_catalog =
+false` in the config to disable first-run seeding.
 
 ## Development
 

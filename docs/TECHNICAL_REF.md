@@ -13,9 +13,10 @@ LAN or Tailscale network.
 
 The current build has the scaffold (Card 0), the SQLite catalog (Card 1),
 receive-only radio integration with the HTTP API surface (Card 2), near-live
-receive-audio streaming through one supervised FFmpeg encoder (Card 3), and
-the responsive Listen web interface (Card 4). Station management and catalog
-seeds arrive in later cards.
+receive-audio streaming through one supervised FFmpeg encoder (Card 3), the
+responsive Listen web interface (Card 4), station management (Card 5), and the
+seed catalog plus manual EiBi refresh (Card 6). The native service and final QA
+arrive in Card 7.
 
 ## Architecture
 
@@ -71,9 +72,9 @@ The app version reported by `/health` is read once from installed package
 metadata (`importlib.metadata.version("swler")`), so the version lives only in
 `pyproject.toml`.
 
-**Planned module boundaries** for the remaining cards: HTML views and templates
-go to `src/swler/templates/` and audio capture to `src/swler/audio/`. Those do
-not exist yet.
+**Module boundaries**: HTML views and templates live in `src/swler/templates/`,
+audio capture in `src/swler/audio/`, and bundled seed-data JSON in
+`src/swler/data/`.
 
 ## Configuration
 
@@ -91,6 +92,7 @@ root mirrors the keys.
 | `rigctld_host` | string | `127.0.0.1` | must be a string |
 | `rigctld_port` | integer | `4532` | 1–65535 |
 | `audio_source` | string | unset | optional; must be non-blank when present; unset disables audio (no source is auto-selected) |
+| `seed_catalog` | boolean | `true` | seed the curated starter catalog on first run |
 
 Invalid values raise `ConfigError` at load time rather than starting with
 surprising settings.
@@ -286,6 +288,90 @@ retained hidden source channel → 409). Empty/whitespace `country`/`label`
 normalize to null; `notes` is stored verbatim. Custom stations hard-delete;
 source-backed stations hide; `restore` clears only `station.hidden`.
 
+## Seed catalog & EiBi refresh
+
+**Seeding.** On first start (unless `seed_catalog = false`) `catalog/seed.py`
+loads three JSON resources from `swler/data/` via `importlib.resources` and
+inserts a curated 47-channel starter catalog. Each row is keyed
+(`stations.source_key` = a canonical project key; channel key `"{hz}:{mode}"`;
+schedule key `"{time}|{days}|{valid_from}|{valid_to}"`), so seeding is
+idempotent: an already- or partially-seeded database converges without
+duplicates, guarded by an `app_meta['seed_version']` marker. `seed_eibi.json`
+(EiBi, free-use) and `seed_project.json` (project, GPL) are required;
+`seed_priyom.json` (CC BY-NC-SA 4.0) is optional and the loader tolerates its
+absence. No network is involved in seeding.
+
+**Refresh** (`POST /api/sources/eibi/refresh`, `catalog/eibi.py`). Same-origin
+JSON guard, and the body must be **syntactically valid JSON that is exactly
+`{}`** — malformed JSON, arrays, `null`, scalars, or any extra key are rejected
+with **422** before the single-flight lock is taken and before any network work
+begins. Non-blocking single-flight (a concurrent request gets **409**
+immediately). The season is derived from the current date around the last-Sunday
+DST boundaries (A: late-March..late-October; B otherwise, carrying the year).
+The fetcher only ever opens a URL matching the exact allowlist
+`http://www.eibispace.de/dx/sked-[ab][0-9]{2}.csv` — any other scheme, host,
+port, path, query, or fragment raises before the opener is even built. The file
+is fetched (plain HTTP — the host's TLS cert is expired; 20 s timeout, 10 MiB
+cap, redirects rejected), decoded Latin-1, and parsed in two tiers:
+
+- **Tier 1 (fatal, zero writes):** NUL or disallowed control characters; header
+  whose 11 logical column names (width suffixes stripped) don't match; any data
+  line without exactly 11 fields; fewer than 1000 data rows; or, at the selected
+  stage, fewer than `ceil(0.6 × selectors)` selectors with a valid candidate or
+  fewer than `ceil(0.5 × bundled EiBi channels)` selected channels.
+- **Tier 2 (row-level, counted):** a selector-matched candidate row with an
+  unparseable time, day token, date, or frequency is skipped and counted; only
+  fully valid rows are ever merged.
+- **Semantic-invalid gate (fatal, zero writes):** after staging, the refresh is
+  rejected when **strictly more than 20%** of candidate rows are semantically
+  invalid (`5 × invalid > candidates`, an exact integer comparison; exactly 20%
+  is allowed). A *candidate* is a row matching a selector's alias, language, and
+  target — rows excluded by those filters are not candidates and count nowhere.
+  Deliberate content exclusions are candidates but never invalid: inactive
+  (`P=8`) and season-inactive (`P=4` in an A season, `P=5` in a B season) rows,
+  digital/teletype `Lng` markers, the marker words
+  `alt`/`altFr`/`harm`/`imod`/`irr`/`tent`/`test`/`Test`/`Tests`/`spur`/`Haj`/
+  `Ram`, and the **explicit day-token families** we cannot represent — nth
+  weekday (`1.Sa`), last week/weekday (`Last7`, `LastSu`), `MF-<day>`
+  (`MF-15`), and single calendar dates (`15Sep`) — matched by grammar, not a
+  loose contains-a-digit heuristic, so garbage like `9` or `garbage9` counts as
+  invalid. *Invalid* means a candidate that passes those checks and still fails
+  strict field grammar: times validate raw HHMM components before conversion
+  (start `0000..2359`, end `0001..2359` or exactly `2400` — an impossible
+  minute like `1260` never normalizes); frequencies must be finite and land in
+  100 kHz..30 MHz (the `channels.frequency_hz` CHECK band — an out-of-band row
+  never reaches SQLite); persistence is strict digits; explicit dates resolve
+  only within the season's own years (a cross-year B-season leap day uses
+  whichever year of the pair it exists in; an out-of-season P=1 window date
+  takes the nearest season year, never a fabricated one; a date no season year
+  can form is invalid). The official season file sits far below the gate;
+  rejection writes nothing, including `sync_runs`.
+
+Selection is curated per canonical station by exact alias, language, and target
+with a per-station channel cap and deterministic ranking (preferred frequency
+first, then target priority, airtime, lowest Hz) — so a matched broadcaster
+never imports thousands of rows, and a vanished preferred frequency can be
+filled from eligible rows up to the cap. Mode comes from an explicit per-selector
+default (never persistence), with Days `USB`/`LSB` and `Lng=-CW` overrides and
+rejection of `-HF`/`-TY`/other digital markers. The merge runs in **one
+transaction** using the Card 5 guarded repository methods: the refresh never
+creates or deletes stations, and custom records, notes, user tags, and hidden
+flags are all preserved. A **detached** station's entire subtree is skipped
+outright — no additions, updates, or hides ever touch its channels or schedules,
+even when the source rows behind it change or vanish (proven by a
+subtree-dump-identical regression test). A source channel or schedule absent
+from the staged season is **hidden**, never deleted, and only if currently
+visible (a user-hidden child is left as-is and not recounted). The same rule
+covers a canonical station absent from the season file entirely (tolerated by
+the ≥60% selector floor): it stages empty, so its remaining visible source
+channels are hidden — reversible from the Stations tab — while the station row,
+notes, tags, and user-added children stay untouched. Any
+failure at any stage raises `EibiError`, writes nothing (every table, including
+`sync_runs`, is byte-identical), and returns **502**; `last_refresh` stays at the
+previous success. A success writes exactly one `sync_runs` row (status, season,
+and `added`/`updated`/`hidden`/`skipped` — true state transitions only) inside
+the same transaction and publishes an `event: catalog` SSE frame.
+
 **`GET /`** — the server-rendered Listen page (Jinja2, autoescaped). One page,
 three client-side views (Listen / Stations / Settings; hash-routed): desktop
 compact top navigation, mobile fixed bottom navigation. The client is vanilla
@@ -454,5 +540,5 @@ capture source name is discovered with `pactl list sources short` and set as
 Project code and original project assets are licensed **GPL-3.0-only**
 (`LICENSE` holds the canonical GNU GPL v3 text; `pyproject.toml` declares the
 SPDX expression `GPL-3.0-only`). Third-party dependency licenses and the terms
-of the planned EiBi and Priyom data sources are documented separately in
+of the EiBi and Priyom data sources are documented separately in
 `THIRD_PARTY_NOTICES.md`.

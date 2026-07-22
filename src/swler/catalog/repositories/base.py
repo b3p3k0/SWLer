@@ -74,6 +74,7 @@ def to_sync_run(row: sqlite3.Row) -> SyncRun:
         status=str(row["status"]),
         added=int(row["added"]),
         updated=int(row["updated"]),
+        hidden=int(row["hidden"]),
         skipped=int(row["skipped"]),
         message=str(row["message"]),
     )

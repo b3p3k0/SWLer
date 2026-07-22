@@ -68,27 +68,52 @@ system packages, not to this codebase:
 - **Hamlib `rigctld`** (radio control) — an independent local service SWLer
   connects to over TCP.
 
-## Planned data sources
+## Bundled seed data (separately licensed)
 
-These are **not bundled in Card 0**. No external data ships with the repository
-yet. They are recorded here because later cards (see Card 6 in
-`docs/IMPLEMENTATION_PLAN.md`) plan to use them, and their terms differ from the
-project license. Terms were checked in July 2026 and should be re-verified before
-any data is bundled or redistributed.
+Card 6 ships curated seed data as JSON resources under `src/swler/data/`, each
+independently licensed and physically separate. These are data files, not code;
+the project's GPL-3.0-only license covers the loader, not the data.
 
-### EiBi shortwave schedules
+### EiBi shortwave schedules — `seed_eibi.json`
 
-- Source: <http://www.eibispace.de/> (frequency lists under
-  <http://www.eibispace.de/dx/>).
+- Source: <http://www.eibispace.de/> (season file
+  <http://www.eibispace.de/dx/sked-a26.csv>), verified 2026-07-22.
 - Terms: the lists are free of cost, and anyone may download, use, copy, or
-  distribute them, including within third-party software. Provided with no
-  warranty as to accuracy.
+  distribute them, including within third-party software (EiBi README §A).
+  Provided with no warranty as to accuracy. This permits bundling and the
+  manual seasonal refresh.
+- The plain-HTTP fetch used by the refresh is a documented limitation: the EiBi
+  host's TLS certificate is expired, so the fetch is capped (20 s, 10 MiB),
+  rejects redirects, and parses strictly.
 
-### Priyom.org
+### Priyom.org numbers-station identification — `seed_priyom.json` (optional)
 
-- Source: <https://priyom.org/>.
-- Terms: content is under the Creative Commons
-  Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA
-  4.0). The NonCommercial and ShareAlike conditions constrain redistribution and
-  may not be compatible with bundling into a GPL-licensed distribution; this must
-  be resolved before any Priyom data is shipped.
+- Source: <https://priyom.org/number-stations/morse/m12> and
+  <https://priyom.org/number-stations/morse/m12/monday-thursday-2000z-2300z>,
+  verified 2026-07-22. Only station identity and watch frequencies are
+  included; **no Priyom schedule data is bundled** (the activity page was under
+  investigation, last known 2026-01-12).
+- License: **CC BY-NC-SA 4.0** — this is *not* the project's GPL-3.0-only
+  license. The file is independently licensed data distributed *alongside* the
+  GPL program as an aggregate (no code linkage), so the program's license is
+  unaffected. CC BY-NC-SA is not GPL-compatible; the two licenses are kept
+  clearly separate rather than claimed compatible.
+- Constraints: **Attribution** to Priyom.org is required; **ShareAlike** —
+  adaptations of this data must carry the same license; **NonCommercial** —
+  commercial redistribution of this data file is not permitted. Private,
+  personal use (this project's use) is in scope. A commercial redistributor may
+  delete `src/swler/data/seed_priyom.json`; the loader tolerates its absence and
+  seeds the full GPL/EiBi/project catalog without it.
+- The manual refresh never touches Priyom data; it only updates EiBi-sourced
+  records.
+
+### Project seed data — `seed_project.json`
+
+Original curated entries (a pirate-watch station). GPL-3.0-only, like the rest
+of the project's own assets.
+
+### Excluded / deviations
+
+CHU Ottawa is intentionally not seeded: the service permanently ceased shortwave
+transmission on 2026-06-22, a deviation from the project's original WWV/CHU
+assumption.

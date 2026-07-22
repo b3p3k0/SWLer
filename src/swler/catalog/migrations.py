@@ -133,7 +133,20 @@ def _apply_v1(conn: sqlite3.Connection) -> None:
         conn.execute(statement)
 
 
-MIGRATIONS: tuple[Migration, ...] = (Migration(1, _apply_v1),)
+def _apply_v2(conn: sqlite3.Connection) -> None:
+    """Card 6: seed marker storage and an explicit hidden count on sync runs."""
+    conn.execute(
+        "CREATE TABLE app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+    )
+    conn.execute(
+        "ALTER TABLE sync_runs ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0"
+    )
+
+
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(1, _apply_v1),
+    Migration(2, _apply_v2),
+)
 
 
 def current_version(conn: sqlite3.Connection) -> int:

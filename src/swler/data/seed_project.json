@@ -1,0 +1,23 @@
+{
+  "meta": {
+    "source": "SWLer project (original curated data)",
+    "source_url": null,
+    "license": "GPL-3.0-only (project-original data, same license as the project)",
+    "verified": "2026-07-22"
+  },
+  "stations": [
+    {
+      "key": "pirate-watch",
+      "name": "Pirate watch 43 m",
+      "country": null,
+      "tags": ["Pirates"],
+      "source_url": null,
+      "verified": "2026-07-22",
+      "channels": [
+        {"hz": 6925000, "mode": "USB", "label": "43 m pirate watch", "schedules": []},
+        {"hz": 6925000, "mode": "AM", "label": "43 m pirate watch", "schedules": []},
+        {"hz": 6950000, "mode": "AM", "label": "43 m pirate watch", "schedules": []}
+      ]
+    }
+  ]
+}

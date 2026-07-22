@@ -109,5 +109,6 @@ class SyncRun:
     status: str
     added: int
     updated: int
+    hidden: int
     skipped: int
     message: str

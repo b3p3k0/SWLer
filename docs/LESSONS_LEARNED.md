@@ -168,3 +168,49 @@ Concise notes from finished work so later cards don't re-solve the same things.
   `source_tags` (not just the effective union) lets the form bind checkboxes to
   user tags and render source tags as locked chips, so a source association is
   never even presented as removable.
+
+## Card 6
+
+- **Verify against the live source, not memory.** Reading the actual A26 CSV
+  caught real facts that would otherwise have been invented: CHU ceased
+  shortwave, Radio Havana absent, REE 9690 winter-only, the exact E06/E11 July
+  rows, and a genuinely malformed stop value (`28021`) that shaped the
+  two-tier validation rule.
+- **Seed keys must match parser output exactly.** A day token the seed wrote as
+  `SaSu` but the parser couldn't split, and a P1-with-start row where seed and
+  parser disagreed on `valid_to`, both caused a post-seed refresh to hide
+  seeded schedules. The fix (concatenated-day parsing; P1 start-only leaves
+  `valid_to` unbounded) makes a fresh-seed refresh a true no-op.
+- **Resolve injected dependencies at call time.** Binding `default_fetch` as a
+  default parameter value meant a test's monkeypatch didn't take and the
+  "success" path silently hit the network. Reading the module global inside the
+  function fixed it and guarantees no test touches the network.
+- **Prove zero-writes by fingerprint, not inspection.** Hashing
+  `conn.iterdump()` before and after each failure class (fetch, parse,
+  plausibility) is a strict, total check that every table — including
+  `sync_runs` — is byte-identical.
+- **Keep non-GPL data physically separate and optional.** The Priyom CC
+  BY-NC-SA data is a standalone JSON resource the GPL loader reads via
+  `importlib.resources` and tolerates missing, so a commercial redistributor
+  removes one file rather than relicensing anything. Don't claim CC BY-NC-SA is
+  GPL-compatible; keep them as an aggregate.
+- **Hatchling ships `.py` but not data by default.** `[tool.hatch.build…]
+  artifacts` is needed to include `data/*.json` in the wheel — verified by
+  inspecting the built wheel, not assumed.
+- **Validate raw components, then convert — never the reverse.** Converting
+  `HHMM` to minutes before range-checking let impossible times (`1260`)
+  normalize into real ones (`1300`); the same class of bug let an out-of-band
+  frequency reach the SQLite CHECK constraint as a raw `IntegrityError`.
+  Validate each raw field against its own grammar (hour, minute, band, calendar
+  date per season year) and only then compute.
+- **A "contains a digit" heuristic is not a grammar.** Treating any day token
+  with a digit as a legitimate unsupported qualifier let plain garbage (`9`,
+  `garbage9`) dilute the invalid-rate denominator. Enumerating the actual
+  token families observed in the official file (`1.Sa`, `Last7`, `MF-15`,
+  `15Sep`, plus the `Test`/`Tests`/`spur` markers) keeps the >20% gate honest.
+- **Check parser strictness against the full official file before shipping.**
+  Rejecting every date that fits no season year looked correct but would have
+  invalidated ~40% of A26 candidates: everlasting (P=1) rows legitimately
+  carry out-of-season windows (November..February rotations in an A file).
+  Season-year-bounded nearest resolution keeps those rows while still fixing
+  the cross-year leap-day rejection.

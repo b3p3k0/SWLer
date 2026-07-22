@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "source": "Priyom.org (station identification and frequencies only; no schedule data is included)",
+    "source_url": "https://priyom.org/number-stations/morse/m12",
+    "activity_url": "https://priyom.org/number-stations/morse/m12/monday-thursday-2000z-2300z",
+    "license": "CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/). This data file is NOT covered by the project's GPL-3.0-only license; it is independently licensed data distributed alongside the program as an aggregate. Attribution: Priyom.org. Adaptations of this data must be shared under the same license; commercial redistribution of this data file is not permitted — remove this single file for commercial redistribution; the application seeds everything else without it.",
+    "verified": "2026-07-22",
+    "note": "Priyom lists M12 as Active (CW). The July Monday/Thursday 2000z sequence 12217/10817/9317 kHz is on an activity page marked under investigation, last known 2026-01-12; therefore no schedules are bundled — these are watch frequencies only."
+  },
+  "stations": [
+    {
+      "key": "m12",
+      "name": "M12 CW numbers",
+      "country": null,
+      "tags": ["Numbers"],
+      "source_url": "https://priyom.org/number-stations/morse/m12",
+      "verified": "2026-07-22",
+      "channels": [
+        {"hz": 12217000, "mode": "CW", "label": "M12 CW watch", "schedules": []},
+        {"hz": 10817000, "mode": "CW", "label": "M12 CW watch", "schedules": []},
+        {"hz": 9317000, "mode": "CW", "label": "M12 CW watch", "schedules": []}
+      ]
+    }
+  ]
+}

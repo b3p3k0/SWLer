@@ -32,6 +32,8 @@ swler = "swler.__main__:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/swler"]
+# Templates, static assets, and seed-data JSON are package data, not code.
+artifacts = ["src/swler/data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
