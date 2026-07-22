@@ -1,8 +1,15 @@
 import textwrap
+from pathlib import Path
 
 import pytest
 
-from swler.config import ConfigError, Settings, load_settings
+from swler.config import (
+    ConfigError,
+    Settings,
+    default_db_path,
+    load_settings,
+    resolve_db_path,
+)
 
 
 def test_defaults_when_missing(tmp_path):
@@ -43,5 +50,30 @@ def test_invalid_port_rejected(tmp_path):
 def test_invalid_log_level_rejected(tmp_path):
     config = tmp_path / "config.toml"
     config.write_text('log_level = "verbose"\n')
+    with pytest.raises(ConfigError):
+        load_settings(config)
+
+
+def test_db_path_default_uses_xdg_data_home(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    expected = tmp_path / "swler" / "swler.db"
+    assert default_db_path() == expected
+    assert resolve_db_path(Settings()) == expected
+
+
+def test_db_path_override_expands_user(monkeypatch):
+    monkeypatch.setenv("HOME", "/home/tester")
+    assert resolve_db_path(Settings(db_path="~/custom.db")) == Path("/home/tester/custom.db")
+
+
+def test_db_path_from_toml(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text('db_path = "/tmp/x/swler.db"\n')
+    assert load_settings(config).db_path == "/tmp/x/swler.db"
+
+
+def test_invalid_db_path_rejected(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text("db_path = 123\n")
     with pytest.raises(ConfigError):
         load_settings(config)

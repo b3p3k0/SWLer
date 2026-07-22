@@ -13,5 +13,8 @@ dist/
 .mypy_cache/
 .ruff_cache/
 
-# Local runtime data
+# Local runtime data (SQLite database, WAL/SHM sidecars, migration backups)
 *.db
+*.db-wal
+*.db-shm
+*.db.bak-*

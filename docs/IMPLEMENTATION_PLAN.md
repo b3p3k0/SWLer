@@ -146,15 +146,25 @@ Validation run (2026-07-22): 8 tests pass; `ruff` clean; `mypy` clean; `swler`
 bound `0.0.0.0:8073`, `/health` → `200 {"status":"ok","version":"0.1.0"}`,
 `/` → `200` HTML. Branch `main`, no commits, nothing staged.
 
-### Card 1 — Catalog database and domain layer — PLANNED
+### Card 1 — Catalog database and domain layer — COMPLETE
 
 Scope: transactional SQLite init/migrations; station/channel/schedule/tag
 repositories; UTC schedule evaluation; hidden/detached/source metadata. No radio,
 audio, or full UI.
 
-Accept: empty create; persistence; cross-midnight and day-boundary evaluation;
-backup before migration; rollback on error; preservation (source notes/user tags
-survive, detach-on-edit, hidden survives) tests.
+Accept (met): empty create; persistence; cross-midnight and day-boundary
+evaluation; backup before migration; rollback on error; preservation (source
+notes/user tags survive, detach-on-edit, hidden survives) tests. Ownership is
+keyed on `source_key`: source-keyed children refresh/hide, user-added children
+(NULL `source_key`) are preserved and hard-deletable.
+
+Validation run (2026-07-22, post-review fixes): 68 tests pass; `ruff` clean;
+`mypy` clean; a throwaway DB initializes at schema version 1 with all seven
+tables and six indexes (incl. the partial unique `(channel_id, source_key)` on
+schedules), FK and `frequency_hz` CHECK enforced, and `schema_migrations`
+seeded. Source-update methods are single guarded statements (source-keyed row,
+non-user parent, not detached); channel edit+detach is transactional; the UTC
+evaluator rejects naive datetimes. No new dependencies (stdlib `sqlite3`).
 
 ### Card 2 — Receive-only radio integration — PLANNED
 
@@ -253,6 +263,6 @@ End-to-end checks HI runs to accept v1:
 
 ## 13. Current status
 
-Card 0 complete and validated, awaiting RA commit. Cards 1–7 planned with the
-scope and acceptance above. Working on branch `main`; no commits by the DA; no
-push to any remote.
+Card 0 committed (`7da92e9`). Card 1 complete and validated, awaiting RA commit.
+Cards 2–7 planned with the scope and acceptance above. Working on branch `main`;
+no commits by the DA; no push to any remote.

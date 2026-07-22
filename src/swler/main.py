@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from importlib.metadata import version
 
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
+from swler.catalog.db import initialize_database
 from swler.config import Settings
 
 _HEALTH_PAGE = """<!DOCTYPE html>
@@ -29,7 +32,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     resolved = settings if settings is not None else Settings()
     app_name = resolved.app_name
     app_version = version("swler")
-    app = FastAPI(title=app_name)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        app.state.db = initialize_database(resolved)
+        yield
+
+    app = FastAPI(title=app_name, lifespan=lifespan)
 
     @app.get("/health")
     def health() -> dict[str, str]:

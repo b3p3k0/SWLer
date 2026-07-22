@@ -4,9 +4,11 @@ A receive-only shortwave-listening web app for the Icom IC-7300. You run it on
 the machine connected to the radio, then open it from a browser on your LAN or
 Tailscale network.
 
-This is the Card 0 foundation. Right now the app serves a health page and a
-`/health` endpoint and nothing else — no radio control, no audio, no station
-catalog yet. Those arrive in later cards.
+The current build is the v1 foundation: it serves a health page and `/health`
+endpoint, and it creates and manages the station-catalog database (stations,
+channels, schedules, tags) on first run. **Not supported yet:** radio control,
+audio streaming, and any interface for browsing or editing the catalog — those
+arrive in later cards, and until then the catalog is storage only.
 
 ## License
 
@@ -60,6 +62,11 @@ Keys and defaults:
 | `host` | `0.0.0.0` | Interface to bind |
 | `port` | `8073` | TCP port |
 | `log_level` | `info` | One of: critical, error, warning, info, debug, trace |
+| `db_path` | `~/.local/share/swler/swler.db` | Catalog database file (optional) |
+
+The catalog database is created automatically on first run, at `db_path`
+(default `~/.local/share/swler/swler.db`, honoring `XDG_DATA_HOME`). It is empty
+until later cards add stations.
 
 ## Development
 
