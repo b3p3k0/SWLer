@@ -1,0 +1,258 @@
+# SWLer v1 — Implementation & Supervisory Plan
+
+The authoritative, HI-approved plan for building SWLer v1 across task cards, plus
+the supervisory workflow around it. This document is the source of truth; it does
+not depend on chat history. Card 0 is complete and validated; Cards 1–7 carry
+their approved scope, acceptance criteria, and downstream planning prompt.
+
+## 1. Product & runtime
+
+A private, receive-only web app for one Icom IC-7300: a curated shortwave
+directory with one-click tune, near-live audio, manual tuning, notes,
+categories, and manual schedule refresh. Project code and original assets are
+GPL-3.0-only; EiBi and Priyom data are attributed separately
+(`THIRD_PARTY_NOTICES.md`).
+
+Stack: Python 3.14, FastAPI, Uvicorn, Jinja2, SQLite, FFmpeg, Hamlib `rigctld`,
+and semantic HTML/CSS/vanilla JS. No Docker, Node, SPA framework, user accounts,
+CORS, or built-in HTTPS. Default bind `0.0.0.0:8073` on a trusted LAN or
+Tailscale.
+
+Paths and services:
+
+- Config: `~/.config/swler/config.toml`.
+- Database: `~/.local/share/swler/swler.db`.
+- Logs: the systemd user journal.
+- Runs as user-level services with lingering enabled.
+
+## 2. Roles & supervisory workflow
+
+- **HI** (the human) holds final judgment and owns real-world consequences.
+- **PA** turns direction into decision-complete plans with acceptance criteria.
+- **RA** (Codex) reviews plans and finished work, prepares task cards and
+  downstream prompts, and owns commits.
+- **DA** (Claude) implements one approved card at a time and does not expand
+  scope on its own.
+
+Normal cadence is one card at a time: confirm → implement surgically → validate →
+report PASS/FAIL with exact commands. The RA reviews against this plan and the
+code-review standard.
+
+**Autonomy waiver (current).** HI has waived the between-card HI review and
+commit gates for Cards 0–7: the RA may approve the per-card plan gates, proceed
+card to card, and commit accepted work without pausing for HI between cards. The
+DA still **never stages, commits, or pushes**, and **no push to any remote
+occurs**. HI retains final authority and may intervene at any time.
+
+## 3. Radio integration (rigctld)
+
+`rigctld` runs as a separate loopback service, bound `127.0.0.1:4532`: Hamlib
+model **3073**, the stable `by-id` device already recorded, **19200** baud, **PTT
+NONE**. SWLer's allowlist permits only get/set of receive **frequency** and
+**mode/passband**. Explicitly excluded: generic/raw CI-V, PTT, split, power,
+keying/Morse, memory operations, and transmit audio.
+
+Manual tuning: range **0.100–30.000 MHz**; modes **AM / USB / LSB / CW**;
+passbands AM **6000**, sideband **2400**, CW **500**. Requests are serialized to
+the latest accepted request; the flow is validate → set mode/passband → set
+frequency → read back both. Status is polled once per second and pushed over SSE.
+
+## 4. Audio pipeline
+
+A configured PipeWire/Pulse source feeds **one supervised FFmpeg** process
+encoding **24 kHz mono MP3 at 48 kbps**, fanned out to bounded per-listener
+queues served at `GET /api/audio/stream`. FFmpeg starts on the first listener and
+stops **10 seconds after the last**; **max 5** concurrent listeners; old chunks
+are dropped on overflow; volume is client-local; every path cleans up; the tap is
+an explicit Listen action.
+
+## 5. HTTP API surface
+
+- `GET /api/status`
+- `GET /api/events` (SSE)
+- `POST /api/tune`
+- `GET /api/audio/stream`
+- `GET/POST /api/stations`
+- `PATCH/DELETE /api/stations/{id}`
+- `POST /api/stations/{id}/restore`
+- `POST /api/sources/eibi/refresh`
+
+Mutations are JSON and require same-origin `Origin`/`Host`; no CORS.
+
+## 6. Data model
+
+Tables: `stations`, `channels`, `schedules`, `tags`, their joins, and
+`sync_runs`, plus a schema version. Migrations and backups are transactional.
+Schedules validate as UTC daily / weekdays / cross-midnight / season validity.
+Source notes and user tags survive a refresh; editing a source station's identity,
+frequency, or mode **detaches** it from its source; hidden stations survive;
+custom stations are untouched by refresh.
+
+## 7. Manual schedule refresh & seed catalog
+
+Refresh is **manual only**. The adapter derives the EiBi season, fetches the
+fixed-host official semicolon CSV with a **20 s** timeout and **10 MiB** cap, no
+off-host redirects, strict staging, **zero DB changes on failure**, and a
+transactional merge. It skips inactive / alternative / harmonic / intermod / test
+/ tentative / unsupported-irregular / digital-only entries and reports what was
+skipped. Priyom provides curated numbers-station seeds only — no scraper or API
+dependency.
+
+Initial seed is **40–60 channels** optimized for FM05nc: English international,
+music, religious, WWV/CHU, HF aviation, audible utilities, active voice/CW numbers,
+a pirate watch, and 9.930 MHz AM; excluding amateur / DRM / digital / unsupported.
+The exact manifest is approved during Card 6 planning.
+
+## 8. Cross-card standards
+
+- **Quality gates** (all must pass before a card is done):
+  `.venv/bin/python -m pytest`, `.venv/bin/ruff check .`, `.venv/bin/mypy src`.
+- **File size:** ≤1200 excellent; 1201–1500 good; 1501–1700 acceptable; above
+  1700 stop and propose modularization; above 2000 unacceptable without explicit
+  documented approval. Planned module boundaries are in `TECHNICAL_REF.md`.
+- **Licensing:** project code/assets GPL-3.0-only (`LICENSE`); dependency and
+  data-source terms in `THIRD_PARTY_NOTICES.md`, kept separate.
+- **Dependencies:** exact top-level pins in `pyproject.toml` (tested direct pins,
+  not a full transitive lock; the lock decision is Card 7).
+- **Every card report** includes: issue/design need, fix, files, before/after
+  line counts, exact commands/results, untested areas, HI test needed, and docs
+  impact.
+
+## 9. Task cards & acceptance
+
+Legend: **COMPLETE** = built and validated; **PLANNED** = approved scope and
+acceptance, implemented when the card is worked.
+
+### Card 0 — Repository foundation and licensing — COMPLETE
+
+Scope: minimal Python 3.14 / FastAPI scaffold (src layout, mirrored tests,
+`pyproject.toml`, `.gitignore`, TOML config example), a config-driven `swler`
+console entrypoint, a health endpoint/page, GPL-3.0-only licensing with the
+canonical GPL v3 text, operator and technical docs, and UI direction mockups. No
+radio/audio/catalog/UI-framework/service code.
+
+Acceptance (met): `swler`/`python -m swler` loads `~/.config/swler/config.toml`
+(defaults `SWLer` / `0.0.0.0` / `8073` / `info`), builds the app from those
+settings (`app_name` drives the FastAPI title and health page), and serves
+`GET /health` (JSON with the package-metadata version) and `GET /` (HTML).
+`pyproject.toml` declares `license = "GPL-3.0-only"`; `LICENSE` is the unmodified
+canonical GPL v3. README and TECHNICAL_REF identify GPL-3.0-only.
+THIRD_PARTY_NOTICES lists installed-dependency licenses and records EiBi/Priyom
+as planned, not-yet-bundled sources. `docs/mockups/` holds both approved PNGs
+marked illustrative. Quality gates pass; the entrypoint serves 200s on
+`0.0.0.0:8073`.
+
+Validation run (2026-07-22): 8 tests pass; `ruff` clean; `mypy` clean; `swler`
+bound `0.0.0.0:8073`, `/health` → `200 {"status":"ok","version":"0.1.0"}`,
+`/` → `200` HTML. Branch `main`, no commits, nothing staged.
+
+### Card 1 — Catalog database and domain layer — PLANNED
+
+Scope: transactional SQLite init/migrations; station/channel/schedule/tag
+repositories; UTC schedule evaluation; hidden/detached/source metadata. No radio,
+audio, or full UI.
+
+Accept: empty create; persistence; cross-midnight and day-boundary evaluation;
+backup before migration; rollback on error; preservation (source notes/user tags
+survive, detach-on-edit, hidden survives) tests.
+
+### Card 2 — Receive-only radio integration — PLANNED
+
+Scope: a typed `rigctld` client, request serializer, validation, status poll,
+reconnect/backoff, and the status/events/tune endpoints.
+
+Accept: fake-rig tests; malformed/error replies handled; concurrent
+serialization; read-back mismatch handling; no generic/raw endpoint; safe
+hardware read/tune; **never PTT**.
+
+### Card 3 — Receive-audio streaming — PLANNED
+
+Scope: supervised capture, MP3 streaming, bounded fan-out, listener limits,
+status/errors, and cleanup on every path.
+
+Accept: deterministic FFmpeg sine-wave integration; cancellation; failure/restart;
+queue overflow; real USB playback.
+
+### Card 4 — Responsive Listen interface — PLANNED
+
+Scope: the approved desktop/mobile visuals, SSE wiring, explicit Listen tap,
+search/filter shell, on-air cards, manual tune, errors, and accessibility.
+
+Accept: layouts at 390 / 768 / 1440; 44 px touch targets; keyboard/focus support;
+no overflow; **no knobs/meters/waterfall/amateur/transmit** UI.
+
+### Card 5 — Station management — PLANNED
+
+Scope: APIs and UI for add / edit / delete / hide / restore / notes / tags /
+multiple channels / optional UTC schedules / search / filters / hidden. Approved
+tags: International, Music, Religious, Time signals, Numbers, Utilities, Pirates,
+Aviation.
+
+Accept: validation; duplicates; persistence; detach; custom hard-delete; source
+hide/restore; on-air computation.
+
+### Card 6 — Seed catalog and manual refresh — PLANNED
+
+Scope: first return the exact 40–60 channel manifest for RA approval, then the
+first-run seed and the transactional EiBi adapter (per §7).
+
+Accept: attribution/licensing; verification dates; skip summary; zero-change on
+malformed input; preservation; hidden survives; **no automatic network** access.
+
+### Card 7 — Native service, documentation, and final QA — PLANNED
+
+Scope: user-level `swler-rigctld.service` and `swler.service`; safe native
+install/uninstall/check scripts; config validation; boot guidance; docs. Scripts
+**never** silently install packages, enable linger, overwrite config, delete
+data, or expose/publicly configure the service.
+
+Accept: restart/reboot survival; missing radio/audio handled; LAN/Tailscale
+reachability; backup/restore; regression; dead-code sweep; docs/notices/license
+review; file-size audit.
+
+## 10. Downstream Claude (DA) planning prompt convention
+
+Each card is handed to the DA as a scoped, copy-paste prompt with the same shape,
+used for Card 0 and every card after:
+
+- **Inspect the existing repository first.**
+- **Return a plan only; do not edit files until the RA approves the plan.**
+- The plan lists that card's scope, exclusions, tests, docs, risks, and rollback.
+- **Do not commit or push.**
+
+Under the current autonomy waiver, the RA may approve these per-card plan gates
+and proceed without pausing for HI or committing between every card; the DA still
+never commits or pushes.
+
+## 11. Final HI acceptance
+
+End-to-end checks HI runs to accept v1:
+
+1. Direct IC-7300 to 9.930 MHz AM.
+2. Open the host and a phone.
+3. Tune the saved 9.930 station.
+4. Read back 9.930 AM.
+5. Listen and compare to the radio.
+6. Tune another station; audio follows.
+7. A custom station persists across restart.
+8. A source station hidden by the user survives an EiBi refresh.
+9. Search, categories, notes, on-air, and manual modes work.
+10. Radio and audio disconnect and recover.
+11. Reachable over LAN and Tailscale.
+12. Clean desktop and mobile UI with no transmit controls.
+
+## 12. Assumptions
+
+- FM05nc is a stored location, not a primary mobile use case.
+- One shared receiver; the latest valid tune wins.
+- Trusted LAN or Tailscale; HTTP by default with HTTPS handled externally.
+- MP3 streaming chosen over WebRTC.
+- Out of scope: logging/recording, waterfall, propagation, transmit, DRM, and
+  amateur operation.
+- A private repository does not change GPL obligations.
+
+## 13. Current status
+
+Card 0 complete and validated, awaiting RA commit. Cards 1–7 planned with the
+scope and acceptance above. Working on branch `main`; no commits by the DA; no
+push to any remote.

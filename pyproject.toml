@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "swler"
+version = "0.1.0"
+description = "Receive-only shortwave-listening web app for the IC-7300."
+requires-python = ">=3.14"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+# Exact tested top-level pins. These are direct top-level versions, not a full
+# transitive lock; a deliberate production lock is deferred to Card 7.
+dependencies = [
+    "fastapi==0.139.2",
+    "uvicorn==0.51.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.1.1",
+    "httpx==0.28.1",
+    "ruff==0.15.22",
+    "mypy==2.3.0",
+]
+
+[project.scripts]
+swler = "swler.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/swler"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+src = ["src", "tests"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true

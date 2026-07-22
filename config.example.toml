@@ -1,0 +1,8 @@
+# SWLer configuration.
+# Copy this file to ~/.config/swler/config.toml and edit as needed.
+# Every key is optional; omitted keys use the defaults shown here.
+
+app_name = "SWLer"
+host = "0.0.0.0"
+port = 8073
+log_level = "info"  # one of: critical, error, warning, info, debug, trace
