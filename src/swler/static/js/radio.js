@@ -1,5 +1,5 @@
-// Radio state rendering, hero card, and the tune flow.
-// The SSE "status" frames are authoritative: the hero always renders from the
+// Radio state rendering, pinned player, and the tune flow.
+// The SSE "status" frames are authoritative: the player always renders from the
 // store, so tunes from any device reconcile everywhere.
 
 import { store, subscribe } from "./state.js";
@@ -42,14 +42,14 @@ function renderHero() {
   const pill = document.getElementById("pill-radio");
   if (radio && radio.connected) {
     pill.textContent = "IC-7300 connected";
-    pill.className = "pill pill-ok";
+    pill.className = "connection connection-ok";
   } else {
     pill.textContent = "Radio disconnected";
-    pill.className = "pill pill-down";
+    pill.className = "connection connection-down";
   }
   document.getElementById("pill-sse").hidden = store.sse !== "reconnecting";
   const connected = Boolean(radio && radio.connected);
-  for (const button of document.querySelectorAll(".card-tune, #btn-tune")) {
+  for (const button of document.querySelectorAll(".channel-tune, #btn-tune")) {
     button.disabled = !connected;
   }
   const settings = document.getElementById("set-radio");
@@ -69,7 +69,7 @@ const pendingTokens = new WeakMap();
 
 export async function tune(frequencyHz, mode, trigger) {
   const status = tuneStatus();
-  status.className = "tune-status";
+  status.className = "feedback";
   status.textContent = `Tuning ${formatMHz(frequencyHz)} ${mode}…`;
   // Pending marker on the triggering button only. Buttons stay clickable:
   // the server's latest-accepted semantics make concurrent requests safe.
@@ -87,24 +87,24 @@ export async function tune(frequencyHz, mode, trigger) {
     });
     const body = await response.json();
     if (!response.ok) {
-      status.className = "tune-status err";
+      status.className = "feedback err";
       status.textContent = `Tune failed: ${body.detail ?? response.status}`;
       return;
     }
     if (body.status === "superseded") {
-      status.className = "tune-status";
+      status.className = "feedback";
       status.textContent = "Replaced by a newer tune request.";
     } else if (body.verified) {
-      status.className = "tune-status ok";
+      status.className = "feedback ok";
       status.textContent = `Tuned ${formatMHz(body.readback.frequency_hz)} ${body.readback.mode}.`;
     } else {
-      status.className = "tune-status warn";
+      status.className = "feedback warn";
       status.textContent =
         `Rig reports ${formatMHz(body.readback.frequency_hz)} ${body.readback.mode} ` +
         `(requested ${formatMHz(body.requested.frequency_hz)} ${body.requested.mode}).`;
     }
   } catch {
-    status.className = "tune-status err";
+    status.className = "feedback err";
     status.textContent = "Tune failed: request error.";
   } finally {
     // Only the latest request for this trigger may clear the marker.
@@ -129,13 +129,13 @@ function initManualForm() {
     const mhz = Number(raw);
     const status = tuneStatus();
     if (!raw || !Number.isFinite(mhz)) {
-      status.className = "tune-status err";
+      status.className = "feedback err";
       status.textContent = "Enter a frequency in MHz, like 9.930";
       return;
     }
     const hz = Math.round(mhz * 1e6);
     if (hz < 100000 || hz > 30000000) {
-      status.className = "tune-status err";
+      status.className = "feedback err";
       status.textContent = "Frequency must be between 0.100 and 30.000 MHz.";
       return;
     }

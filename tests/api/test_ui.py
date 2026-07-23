@@ -29,10 +29,13 @@ def test_listen_page_shell(app_client):
     assert 'id="show-hidden"' in body
     assert 'id="stations-list"' in body
     assert '<dialog id="station-dialog" class="dialog" aria-labelledby="dialog-title">' in body
-    assert '<dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">' in body
+    assert 'id="confirm-dialog"' in body
+    assert 'id="merge-dialog"' in body
+    assert 'id="merge-candidates"' in body
+    assert 'id="merge-preview"' in body
     # Stations action feedback is a polite live region.
     assert (
-        '<p id="stations-status" class="tune-status" role="status" aria-live="polite">'
+        '<p id="stations-status" class="feedback" role="status" aria-live="polite">'
         in body
     )
     # Station-level detach warning names name and country explicitly.
@@ -42,7 +45,12 @@ def test_listen_page_shell(app_client):
     assert "editing frequency, mode, or label detaches" in body.lower() or (
         "editing frequency, mode, or label" in body
     )
-    assert 'id="tpl-station-row"' in body
+    assert 'id="station-detail"' in body
+    assert 'id="stations-mobile-list"' in body
+    assert 'id="tpl-station-index-row"' in body
+    assert 'id="tpl-onair-station"' in body
+    assert 'id="tpl-frequency-row"' in body
+    assert 'class="directory-columns"' in body
     assert 'id="tpl-channel-editor"' in body
     assert 'id="tpl-schedule-editor"' in body
     assert "Station management arrives" not in body  # placeholder removed
@@ -50,17 +58,22 @@ def test_listen_page_shell(app_client):
     assert 'id="btn-refresh-eibi"' in body
     assert 'id="set-last-refresh"' in body
     assert (
-        '<p id="refresh-status" class="tune-status" role="status" aria-live="polite">'
+        '<p id="refresh-status" class="feedback" role="status" aria-live="polite">'
         in body
     )
     assert "EiBi" in body and "Priyom" in body and "CC BY-NC-SA" in body
     # Tune feedback is a real polite live region.
-    assert '<p id="tune-status" class="tune-status" role="status" aria-live="polite">' in body
+    assert '<p id="tune-status" class="feedback" role="status" aria-live="polite">' in body
     # Manual tuning is a semantic disclosure; the summary holds exactly one
     # heading (valid summary content), with the hint outside it.
     assert '<details class="manual" id="manual-details" open>' in body
     assert '<summary class="manual-head"><h2>Manual tuning</h2></summary>' in body
     assert '<p class="manual-hint">' in body
+    # Global playback chrome sits outside every routed view, so it remains
+    # present while Listen, Stations, or Settings content is swapped.
+    assert 'class="app-chrome"' in body
+    assert body.index('class="player"') < body.index('id="view-listen"')
+    assert 'aria-label="Start listening"' in body
     # The dead toast container is gone.
     assert 'id="messages"' not in body
     # All approved category chips, plus All.
@@ -132,11 +145,30 @@ def test_static_source_assertions(app_client):
     # All-day schedules render as Continuous, not 0000–0000.
     assert 'return "Continuous"' in stations_js
     assert "start_min === 0 && entry.end_min === 1440" in stations_js
+    # Directory is grouped station -> active channels, not flattened cards.
+    assert "function onAirGroups()" in stations_js
+    assert "channels: station.channels" in stations_js
+    assert ".frequency_hz - b.frequency_hz" in stations_js
+    assert 'localeCompare(b.station.name' in stations_js
+    assert "tpl-onair-station" in stations_js
+    assert "tpl-frequency-row" in stations_js
     css = client.get("/static/css/app.css").text
     # Overflow hardening for user/source-derived text.
     assert "overflow-wrap: anywhere" in css
     assert "min-width: 0" in css
     assert ".toast" not in css
+    # Broadcast-logbook direction: opaque sticky chrome and flat controls.
+    assert "position: sticky" in css
+    assert ".app-chrome" in css
+    assert ".directory-columns" in css
+    assert ".onair-station .frequency-table thead" in css
+    assert "gradient" not in css.lower()
+    assert "box-shadow" not in css.lower()
+    assert "border-radius: 999" not in css
+    assert "@media (max-width: 767px)" in css
+    assert "@media (max-width: 1023px)" in css
+    assert '"volume volume volume"' in css
+    assert ".volume-row { display: none" not in css
     app_js = client.get("/static/js/app.js").text
     # One initial matchMedia decision for the manual-tuning disclosure.
     assert "manual-details" in app_js
@@ -158,7 +190,44 @@ def test_static_source_assertions(app_client):
     assert 'status(' in manage_js
     assert "button.disabled = true" in manage_js
     assert "finally" in manage_js
+    # Desktop master-detail and mobile disclosures share the same station
+    # data; source-backed stations expose the explicit duplicate merge flow.
+    assert "renderDesktopDetail" in manage_js
+    assert "renderMobileList" in manage_js
+    assert "Merge duplicate" in manage_js
+    assert '/merge`' in manage_js
+    assert "duplicate_id: mergeSelected.id" in manage_js
+    for count in (
+        "channels_moved",
+        "channels_consolidated",
+        "schedules_moved",
+        "schedules_deduplicated",
+        "tags_added",
+        "notes_merged",
+    ):
+        assert count in manage_js
+    assert "textContent" in manage_js
+    # One-second radio SSE frames update row state without rebuilding the
+    # master-detail/mobile DOM and collapsing disclosures or moving focus.
+    assert "subscribe(updateWorkspaceRadioState)" in manage_js
+    assert "subscribe(() =>" not in manage_js
+    assert "renderWorkspace();" not in manage_js.split(
+        "function updateWorkspaceRadioState", 1
+    )[1].split("\n}", 1)[0]
+    assert "subscribe(onStoreUpdate)" in stations_js
     form_js = client.get("/static/js/station_form.js").text
     assert "save.disabled = true" in form_js
     assert "finally" in form_js
     assert "station-source-note" in form_js
+    assert "schedule-count" in form_js
+    audio_js = client.get("/static/js/audio.js").text
+    # Immediate loading state, standard Stop glyph, and browser media events
+    # distinguish playback from encoder/server availability.
+    assert 'playbackPhase = "loading"' in audio_js
+    assert '"Loading stream…"' in audio_js
+    assert '"Buffering…"' in audio_js
+    assert '"Listening"' in audio_js
+    assert 'icon.textContent = desiredListening ? "■" : "▶"' in audio_js
+    assert '!desiredListening && playbackPhase === "stopped"' in audio_js
+    for event_name in ("playing", "waiting", "stalled"):
+        assert f'"{event_name}"' in audio_js

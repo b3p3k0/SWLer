@@ -20,7 +20,7 @@ function renderLastRefresh() {
 
 async function refresh(button, status) {
   button.disabled = true;
-  status.className = "tune-status";
+  status.className = "feedback";
   status.textContent = "Refreshing EiBi schedules…";
   try {
     const response = await fetch("/api/sources/eibi/refresh", {
@@ -30,11 +30,11 @@ async function refresh(button, status) {
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
-      status.className = "tune-status err";
+      status.className = "feedback err";
       status.textContent = `Refresh failed: ${body.detail ?? response.status}`;
       return;
     }
-    status.className = "tune-status ok";
+    status.className = "feedback ok";
     status.textContent =
       `Refreshed ${body.season}: added ${body.added}, updated ${body.updated}, ` +
       `hidden ${body.hidden}, skipped ${body.skipped}.`;
@@ -43,7 +43,7 @@ async function refresh(button, status) {
     state.fetchStations();
     state.fetchStatus();
   } catch {
-    status.className = "tune-status err";
+    status.className = "feedback err";
     status.textContent = "Refresh failed: request error.";
   } finally {
     button.disabled = false;

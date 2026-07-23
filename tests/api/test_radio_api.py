@@ -216,6 +216,7 @@ def test_api_route_allowlist(app_client):
         "/api/audio/stream",
         "/api/stations",
         "/api/stations/{station_id}",
+        "/api/stations/{station_id}/merge",
         "/api/stations/{station_id}/restore",
         "/api/sources/eibi/refresh",
     }

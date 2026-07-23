@@ -113,6 +113,15 @@ class ChannelRepository(Repository):
             (int(hidden), utcnow_iso(), channel_id),
         )
 
+    def move_user_channel(self, channel_id: int, station_id: int) -> bool:
+        """Move a user-owned channel without changing either station's identity."""
+        cur = self._conn.execute(
+            "UPDATE channels SET station_id = ?, updated_at = ? "
+            "WHERE id = ? AND source_key IS NULL",
+            (station_id, utcnow_iso(), channel_id),
+        )
+        return cur.rowcount > 0
+
     def update_source_fields(
         self,
         channel_id: int,

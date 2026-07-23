@@ -10,65 +10,77 @@
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 
-<header class="topbar">
-  <div class="brand"><h1>{{ app_name }}</h1></div>
-  <nav class="topnav" aria-label="Primary">
-    <a href="#listen" data-tab="listen" aria-current="page">Listen</a>
-    <a href="#stations" data-tab="stations">Stations</a>
-    <a href="#settings" data-tab="settings">Settings</a>
-  </nav>
-  <div class="pills">
-    <span id="pill-radio" class="pill pill-down">radio: connecting…</span>
-    <span id="pill-sse" class="pill pill-warn" hidden>Reconnecting…</span>
-    <span id="pill-utc" class="pill">--:-- UTC</span>
-  </div>
-</header>
+<div class="app-chrome">
+  <header class="topbar">
+    <div class="brand"><h1>{{ app_name }}</h1></div>
+    <nav class="topnav" aria-label="Primary">
+      <a href="#listen" data-tab="listen" aria-current="page">Listen</a>
+      <a href="#stations" data-tab="stations">Stations</a>
+      <a href="#settings" data-tab="settings">Settings</a>
+    </nav>
+    <div class="system-state" aria-label="System status">
+      <span id="pill-radio" class="connection connection-down">Radio: connecting…</span>
+      <span id="pill-sse" class="connection connection-warn" hidden>Reconnecting…</span>
+      <span id="pill-utc" class="utc">--:-- UTC</span>
+    </div>
+  </header>
+
+  <section class="player" aria-label="Now listening">
+    <button id="btn-listen" class="listen-btn" aria-pressed="false"
+            aria-label="Start listening" disabled>
+      <span class="listen-icon" aria-hidden="true">▶</span>
+      <span id="listen-label" class="visually-hidden">Listen</span>
+    </button>
+    <div class="player-station">
+      <p class="player-name" id="hero-name">—</p>
+      <p class="player-freq" id="hero-freq">Radio disconnected</p>
+    </div>
+    <p id="audio-status" class="audio-status" role="status" aria-live="polite">
+      Audio: checking…
+    </p>
+    <div class="volume-row">
+      <span aria-hidden="true">VOL</span>
+      <label for="volume" class="visually-hidden">Volume</label>
+      <input id="volume" type="range" min="0" max="100" value="75">
+      <span id="volume-pct" aria-hidden="true">75%</span>
+    </div>
+  </section>
+</div>
 
 <main id="main">
   <section id="view-listen" class="view" aria-label="Listen">
-
-    <section class="hero" aria-label="Now listening">
-      <div class="hero-info">
-        <p class="hero-label">Now listening</p>
-        <p class="hero-name" id="hero-name">—</p>
-        <p class="hero-freq" id="hero-freq">—</p>
+    <section class="directory" aria-labelledby="onair-title">
+      <div class="section-head">
+        <h2 id="onair-title">On air now</h2>
+        <label class="search-field">
+          <span class="visually-hidden">Search stations or frequencies</span>
+          <span aria-hidden="true">⌕</span>
+          <input id="search" type="search"
+                 placeholder="Search stations or frequencies">
+        </label>
       </div>
-      <div class="hero-play">
-        <button id="btn-listen" class="listen-btn" aria-pressed="false" disabled>
-          <span class="listen-icon" aria-hidden="true">▶</span>
-          <span id="listen-label">Listen</span>
-        </button>
-      </div>
-      <div class="hero-audio">
-        <div class="volume-row">
-          <label for="volume" class="visually-hidden">Volume</label>
-          <input id="volume" type="range" min="0" max="100" value="75">
-          <span id="volume-pct" aria-hidden="true">75%</span>
-        </div>
-        <p id="audio-status" class="audio-status">Audio: checking…</p>
-      </div>
-    </section>
-
-    <section class="onair" aria-label="On air now">
-      <div class="onair-head">
-        <h2>On air now</h2>
-        <input id="search" type="search"
-               placeholder="Search stations or frequencies"
-               aria-label="Search stations or frequencies">
-      </div>
-      <div class="chips" role="group" aria-label="Filter by category">
+      <div class="filters" role="group" aria-label="Filter by category">
         <button class="chip" data-tag="" aria-pressed="true">All</button>
         {% for tag in category_tags %}
         <button class="chip" data-tag="{{ tag }}" aria-pressed="false">{{ tag }}</button>
         {% endfor %}
       </div>
-      <div id="onair-list" class="cards"></div>
+      <div class="directory-columns" aria-hidden="true">
+        <span>Station</span>
+        <span>Frequency</span>
+        <span>Mode</span>
+        <span>Site / service</span>
+        <span>Schedule (UTC)</span>
+        <span>Status</span>
+        <span></span>
+      </div>
+      <div id="onair-list" class="onair-list"></div>
       <p id="onair-empty" class="empty" hidden></p>
     </section>
 
     <details class="manual" id="manual-details" open>
       <summary class="manual-head"><h2>Manual tuning</h2></summary>
-      <p class="manual-hint">Enter a frequency and tune</p>
+      <p class="manual-hint">Tune any receive frequency from 0.100–30.000 MHz.</p>
       <form id="tune-form">
         <div class="freq-wrap">
           <label for="freq" class="visually-hidden">Frequency in megahertz</label>
@@ -81,34 +93,47 @@
           <button type="button" class="mode" data-mode="LSB" aria-pressed="false">LSB</button>
           <button type="button" class="mode" data-mode="CW" aria-pressed="false">CW</button>
         </div>
-        <button type="submit" id="btn-tune" class="tune-btn">Tune</button>
+        <button type="submit" id="btn-tune" class="primary-action">Tune</button>
       </form>
-      <p id="tune-status" class="tune-status" role="status" aria-live="polite"></p>
+      <p id="tune-status" class="feedback" role="status" aria-live="polite"></p>
     </details>
-
   </section>
 
   <section id="view-stations" class="view" aria-label="Stations" hidden>
-    <div class="stations-head">
+    <div class="section-head stations-head">
       <h2>Stations</h2>
-      <button id="btn-add-station" class="tune-btn">Add station</button>
+      <button id="btn-add-station" class="text-action">+ Add station</button>
     </div>
     <div class="stations-controls">
-      <input id="stations-search" type="search"
-             placeholder="Search stations or frequencies"
-             aria-label="Search stations">
+      <label class="search-field">
+        <span class="visually-hidden">Search stations or frequencies</span>
+        <span aria-hidden="true">⌕</span>
+        <input id="stations-search" type="search"
+               placeholder="Search stations or frequencies">
+      </label>
       <label class="show-hidden">
         <input type="checkbox" id="show-hidden"> Show hidden
       </label>
     </div>
-    <div class="chips" role="group" aria-label="Filter stations by category">
+    <div class="filters" role="group" aria-label="Filter stations by category">
       <button class="mchip" data-tag="" aria-pressed="true">All</button>
       {% for tag in category_tags %}
       <button class="mchip" data-tag="{{ tag }}" aria-pressed="false">{{ tag }}</button>
       {% endfor %}
     </div>
-    <p id="stations-status" class="tune-status" role="status" aria-live="polite"></p>
-    <div id="stations-list" class="stations-list"></div>
+    <p id="stations-status" class="feedback" role="status" aria-live="polite"></p>
+    <div class="stations-workspace">
+      <aside class="station-index" aria-label="Station index">
+        <div class="index-columns" aria-hidden="true">
+          <span>Station</span><span>Frequencies</span>
+        </div>
+        <div id="stations-list"></div>
+      </aside>
+      <section id="station-detail" class="station-detail" aria-live="polite">
+        <p class="empty">Select a station to view its frequencies.</p>
+      </section>
+      <div id="stations-mobile-list" class="stations-mobile-list"></div>
+    </div>
     <p id="stations-empty" class="empty" hidden></p>
   </section>
 
@@ -135,54 +160,68 @@
       <dl class="settings-list">
         <dt>Last refresh</dt><dd id="set-last-refresh">never</dd>
       </dl>
-      <button id="btn-refresh-eibi" class="tune-btn">Refresh EiBi schedules</button>
-      <p id="refresh-status" class="tune-status" role="status" aria-live="polite"></p>
+      <button id="btn-refresh-eibi" class="primary-action">Refresh EiBi schedules</button>
+      <p id="refresh-status" class="feedback" role="status" aria-live="polite"></p>
     </section>
   </section>
 </main>
 
 <nav class="bottomnav" aria-label="Primary">
-  <a href="#listen" data-tab="listen" aria-current="page">
-    <span class="bn-icon" aria-hidden="true">🎧</span>Listen</a>
-  <a href="#stations" data-tab="stations">
-    <span class="bn-icon" aria-hidden="true">📡</span>Stations</a>
-  <a href="#settings" data-tab="settings">
-    <span class="bn-icon" aria-hidden="true">⚙</span>Settings</a>
+  <a href="#listen" data-tab="listen" aria-current="page">Listen</a>
+  <a href="#stations" data-tab="stations">Stations</a>
+  <a href="#settings" data-tab="settings">Settings</a>
 </nav>
 
-<template id="tpl-card">
-  <article class="card">
-    <div class="card-main">
-      <p class="card-name"></p>
-      <p class="card-freq"></p>
-      <p class="card-meta"></p>
+<template id="tpl-onair-station">
+  <section class="onair-station">
+    <header class="station-group-head">
+      <h3 class="group-name"></h3>
+      <p class="group-meta"></p>
+    </header>
+    <div class="frequency-table-wrap">
+      <table class="frequency-table">
+        <thead>
+          <tr>
+            <th scope="col">Frequency</th>
+            <th scope="col">Mode</th>
+            <th scope="col">Site / service</th>
+            <th scope="col">Schedule (UTC)</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="visually-hidden">Action</span></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
     </div>
-    <div class="card-side">
-      <span class="card-onair">On air</span>
-      <button class="card-tune">Tune</button>
-    </div>
-    <p class="card-schedule"></p>
-  </article>
+  </section>
 </template>
 
-<template id="tpl-station-row">
-  <article class="station-row">
-    <div class="station-info">
-      <p class="station-name"></p>
-      <p class="station-sub"></p>
-      <div class="station-badges"></div>
-    </div>
-    <div class="station-actions">
-      <button type="button" class="btn-edit">Edit</button>
-      <button type="button" class="btn-hide"></button>
-      <button type="button" class="btn-delete">Delete</button>
-    </div>
-  </article>
+<template id="tpl-frequency-row">
+  <tr class="frequency-row">
+    <td class="frequency-value"></td>
+    <td class="frequency-mode"></td>
+    <td class="frequency-label"></td>
+    <td class="frequency-schedule"></td>
+    <td class="frequency-state"><span class="status-dot"></span> On air</td>
+    <td class="frequency-action">
+      <button type="button" class="channel-tune">Tune</button>
+    </td>
+  </tr>
+</template>
+
+<template id="tpl-station-index-row">
+  <button type="button" class="station-index-row">
+    <span>
+      <strong class="station-name"></strong>
+      <span class="station-sub"></span>
+    </span>
+    <span class="station-count"></span>
+  </button>
 </template>
 
 <template id="tpl-channel-editor">
   <fieldset class="channel-editor" data-channel-id="">
-    <legend>Channel</legend>
+    <legend>Frequency</legend>
     <p class="ce-source-note" hidden>
       From catalog source — editing frequency, mode, or label detaches this
       station from future catalog updates.
@@ -194,12 +233,15 @@
         <select class="ce-mode">
           <option>AM</option><option>USB</option><option>LSB</option><option>CW</option>
         </select></label>
-      <label>Label <input class="ce-label" autocomplete="off"></label>
-      <label class="ce-hidden-wrap"><input type="checkbox" class="ce-hidden"> Hidden</label>
-      <button type="button" class="ce-remove">Remove channel</button>
+      <label>Site / service <input class="ce-label" autocomplete="off"></label>
+      <label class="check-label"><input type="checkbox" class="ce-hidden"> Hidden</label>
+      <button type="button" class="ce-remove secondary-action">Remove</button>
     </div>
-    <div class="schedules-editor"></div>
-    <button type="button" class="ce-add-schedule">Add schedule</button>
+    <details class="schedules-disclosure">
+      <summary>Schedules <span class="schedule-count"></span></summary>
+      <div class="schedules-editor"></div>
+      <button type="button" class="ce-add-schedule secondary-action">Add schedule</button>
+    </details>
   </fieldset>
 </template>
 
@@ -212,21 +254,26 @@
       <label>End (HHMM) <input class="se-end" inputmode="numeric"></label>
       <label>From <input class="se-from" placeholder="YYYY-MM-DD"></label>
       <label>To <input class="se-to" placeholder="YYYY-MM-DD"></label>
-      <label class="se-hidden-wrap"><input type="checkbox" class="se-hidden"> Hidden</label>
-      <button type="button" class="se-remove">Remove</button>
+      <label class="check-label"><input type="checkbox" class="se-hidden"> Hidden</label>
+      <button type="button" class="se-remove secondary-action">Remove</button>
     </div>
   </div>
 </template>
 
 <dialog id="station-dialog" class="dialog" aria-labelledby="dialog-title">
   <form id="station-form">
-    <h3 id="dialog-title">Add station</h3>
+    <div class="dialog-head">
+      <h3 id="dialog-title">Add station</h3>
+      <button type="button" id="dialog-cancel" class="icon-action" aria-label="Close">×</button>
+    </div>
     <p id="station-source-note" class="ce-source-note" hidden>
       From catalog source — editing the name or country detaches this station
       from future catalog updates.
     </p>
-    <label>Name <input id="f-name" name="name" required autocomplete="off"></label>
-    <label>Country <input id="f-country" name="country" autocomplete="off"></label>
+    <div class="station-fields">
+      <label>Name <input id="f-name" name="name" required autocomplete="off"></label>
+      <label>Country <input id="f-country" name="country" autocomplete="off"></label>
+    </div>
     <label>Notes <textarea id="f-notes" name="notes" rows="2"></textarea></label>
     <fieldset>
       <legend>Tags</legend>
@@ -238,25 +285,66 @@
       <div id="source-tags" class="source-tags" hidden></div>
     </fieldset>
     <fieldset>
-      <legend>Channels</legend>
+      <legend>Frequencies</legend>
       <div id="channels-editor"></div>
-      <button type="button" id="add-channel">Add channel</button>
+      <button type="button" id="add-channel" class="secondary-action">Add frequency</button>
     </fieldset>
-    <p id="form-error" class="tune-status err" role="alert"></p>
+    <p id="form-error" class="feedback err" role="alert"></p>
     <div class="dialog-actions">
-      <button type="button" id="dialog-cancel">Cancel</button>
-      <button type="submit" id="dialog-save" class="tune-btn">Save</button>
+      <button type="button" id="dialog-cancel-bottom" class="secondary-action">Cancel</button>
+      <button type="submit" id="dialog-save" class="primary-action">Save</button>
     </div>
   </form>
 </dialog>
 
-<dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
+<dialog id="confirm-dialog" class="dialog dialog-small" aria-labelledby="confirm-title">
   <h3 id="confirm-title">Delete station</h3>
   <p id="confirm-text"></p>
   <div class="dialog-actions">
-    <button type="button" id="confirm-cancel">Cancel</button>
-    <button type="button" id="confirm-ok" class="tune-btn danger">Delete</button>
+    <button type="button" id="confirm-cancel" class="secondary-action">Cancel</button>
+    <button type="button" id="confirm-ok" class="danger-action">Delete</button>
   </div>
+</dialog>
+
+<dialog id="merge-dialog" class="dialog" aria-labelledby="merge-title">
+  <form id="merge-form">
+    <div class="dialog-head">
+      <h3 id="merge-title">Merge duplicate station</h3>
+      <button type="button" id="merge-close" class="icon-action" aria-label="Close">×</button>
+    </div>
+    <p>
+      Merge a custom duplicate into <strong id="merge-canonical-name"></strong>.
+      The source-backed station stays canonical.
+    </p>
+    <label class="search-field merge-search">
+      <span class="visually-hidden">Search custom stations</span>
+      <span aria-hidden="true">⌕</span>
+      <input id="merge-search" type="search" placeholder="Search custom stations">
+    </label>
+    <fieldset>
+      <legend>Custom duplicate</legend>
+      <div id="merge-candidates" class="merge-candidates"></div>
+      <p id="merge-empty" class="empty" hidden>No custom stations match.</p>
+    </fieldset>
+    <section id="merge-preview" class="merge-preview" hidden
+             aria-labelledby="merge-preview-title">
+      <h4 id="merge-preview-title">Transfer preview</h4>
+      <dl id="merge-preview-list"></dl>
+      <p class="merge-warning">
+        The selected custom station will be permanently deleted after its data
+        is transferred.
+      </p>
+      <label class="confirm-check">
+        <input id="merge-confirm" type="checkbox">
+        I understand this cannot be undone.
+      </label>
+    </section>
+    <p id="merge-error" class="feedback err" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" id="merge-cancel" class="secondary-action">Cancel</button>
+      <button type="submit" id="merge-submit" class="danger-action" disabled>Merge station</button>
+    </div>
+  </form>
 </dialog>
 
 </body>

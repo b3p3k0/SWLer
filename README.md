@@ -4,15 +4,15 @@ A receive-only shortwave-listening web app for the Icom IC-7300. You run it on
 the machine connected to the radio, then open it from a browser on your LAN or
 Tailscale network.
 
-The current build serves the responsive Listen and Stations web interface,
-creates the station-catalog database (stations, channels, schedules, tags) on
-first run and seeds it with a curated 47-channel starter set, refreshes the
-EiBi-sourced records on demand from the Settings tab (never automatically),
-controls the radio **receive-only** through an external `rigctld` (live status,
-server-sent events, tuning), and streams the radio's **receive audio** as
-near-live MP3 over HTTP. The only radio operations that exist are get/set
-receive frequency and mode/passband; there is no transmit path of any kind, and
-nothing is ever recorded.
+The current build serves a compact responsive Listen and Stations interface,
+groups each station's frequencies together, creates the station-catalog
+database (stations, channels, schedules, tags) on first run and seeds it with a
+curated 47-channel starter set, and refreshes EiBi-sourced records on demand
+from Settings (never automatically). It controls the radio **receive-only**
+through an external `rigctld` (live status, server-sent events, tuning) and
+streams the radio's **receive audio** as near-live MP3 over HTTP. The only radio
+operations that exist are get/set receive frequency and mode/passband; there is
+no transmit path of any kind, and nothing is ever recorded.
 
 ## License
 
@@ -171,24 +171,37 @@ The API (same host/port as the web app):
 - `POST /api/stations`, `PATCH`/`DELETE /api/stations/{id}`,
   `POST /api/stations/{id}/restore` — station management (create, edit,
   delete-or-hide, restore); JSON, same-origin only.
+- `POST /api/stations/{canonical_id}/merge` — permanently merge one custom
+  duplicate into a source-backed canonical station while preserving its
+  nonconflicting channels, schedules, tags, and notes; JSON, same-origin only.
 - `POST /api/sources/eibi/refresh` — manual EiBi refresh (body exactly `{}`;
   same-origin only). Never runs automatically; any failure writes nothing.
 
 ## The web interface
 
-Open `http://<host>:8073/` in a browser. The Listen tab shows what the radio is
-tuned to, an explicit **Listen** button for audio (volume is local to your
-device), cards for cataloged stations currently on the air with one-tap Tune,
-search and category filters, and manual AM/USB/LSB/CW tuning. Desktop uses top
-navigation; phones get a bottom Listen/Stations/Settings bar. Everything
-updates live; tuning from any device is reflected on all of them.
+Open `http://<host>:8073/` in a browser. The opaque masthead and now-playing
+strip stay pinned at the top across Listen, Stations, and Settings. Tap
+**Listen** to start audio (volume remains local to your device):
+`Loading stream…` appears immediately, then changes to `Listening` when audio
+plays or `Buffering…` if playback stalls. While audio is requested the control
+uses a Stop square; Stop closes the stream and returns to `Audio ready`.
 
-The Stations tab manages the catalog: add a station with one or more channels
+The Listen tab groups every currently-on-air frequency beneath one station
+heading, with the channel label shown as **Site / service**, one-tap Tune,
+search and category filters, and manual AM/USB/LSB/CW tuning. Desktop uses a
+compact frequency table and top navigation; phones use stacked station groups
+and a bottom Listen/Stations/Settings bar. Everything updates live; tuning from
+any device is reflected on all of them.
+
+The Stations tab is a station workspace: choose one station, then manage its
+metadata and complete frequency table. Add a station with one or more channels
 and optional UTC schedules, edit it, add category tags and notes, hide or
 restore records, and permanently delete your own custom stations (with
-confirmation). Records that came from a catalog source can be hidden but not
-deleted, and editing their identity, frequency, or mode detaches them so a
-future source refresh won't overwrite your changes.
+confirmation). A custom duplicate can be merged into a source-backed canonical
+station after preview and explicit confirmation. Records that came from a
+catalog source can be hidden but not deleted, and editing their identity,
+frequency, or mode detaches them so a future source refresh won't overwrite
+your changes.
 
 On first run the catalog is seeded with a curated 47-channel starter set
 (shortwave broadcasters, time signals, HF aviation and utilities, numbers, and

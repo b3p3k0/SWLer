@@ -120,6 +120,10 @@ class EmptyBody(_Strict):
     pass
 
 
+class StationMergeBody(_Strict):
+    duplicate_id: int
+
+
 def _run(
     request: Request, action: Callable[[StationManager], dict[str, object]]
 ) -> dict[str, object]:
@@ -170,4 +174,15 @@ def restore_station(
     station_id: int, body: EmptyBody, request: Request
 ) -> JSONResponse:
     data = _run(request, lambda manager: manager.restore(station_id))
+    return JSONResponse(data, headers=_NO_STORE)
+
+
+@router.post(
+    "/api/stations/{station_id}/merge",
+    dependencies=[Depends(require_same_origin_json)],
+)
+def merge_station(
+    station_id: int, body: StationMergeBody, request: Request
+) -> JSONResponse:
+    data = _run(request, lambda manager: manager.merge(station_id, body.duplicate_id))
     return JSONResponse(data, headers=_NO_STORE)

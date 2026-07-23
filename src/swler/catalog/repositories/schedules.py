@@ -138,6 +138,15 @@ class ScheduleRepository(Repository):
             (int(hidden), utcnow_iso(), schedule_id),
         )
 
+    def move_user_schedule(self, schedule_id: int, channel_id: int) -> bool:
+        """Move a user-owned schedule without editing its timing or visibility."""
+        cur = self._conn.execute(
+            "UPDATE schedules SET channel_id = ?, updated_at = ? "
+            "WHERE id = ? AND source_key IS NULL",
+            (channel_id, utcnow_iso(), schedule_id),
+        )
+        return cur.rowcount > 0
+
     def delete(self, schedule_id: int) -> bool:
         """Hard-delete a user-added schedule, or hide a source-owned one."""
         schedule = self.get(schedule_id)

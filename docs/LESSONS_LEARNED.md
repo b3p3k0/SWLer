@@ -215,3 +215,21 @@ Concise notes from finished work so later cards don't re-solve the same things.
   carry out-of-season windows (November..February rotations in an A file).
   Season-year-bounded nearest resolution keeps those rows while still fixing
   the cross-year leap-day rejection.
+
+## v1.1
+
+- **Browser playback state comes from media events, not encoder state.** The
+  server can report a running FFmpeg process before the browser has playable
+  bytes. `playing`, `waiting`, and `stalled` distinguish Loading, Listening,
+  and Buffering honestly while the server state continues to report
+  availability and failures.
+- **Do not rebuild an interactive workspace on a one-second status tick.**
+  Re-rendering Stations for every radio SSE frame collapsed mobile
+  disclosures and could steal keyboard focus. Annotated frequency rows plus a
+  narrow tuned/disabled-state update preserve the DOM and user context.
+- **Merge equivalence uses user-visible data.** EiBi `season_code` is importer
+  provenance, not part of a schedule a user can edit. Excluding it from the
+  semantic dedupe key prevents an otherwise identical custom schedule from
+  surviving a merge as a redundant row.
+- **Infinite SSE streams need a bounded graceful-shutdown timeout.** Otherwise
+  connected browsers can prevent a native service restart from completing.

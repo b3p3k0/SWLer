@@ -81,11 +81,31 @@ function makeChannelEditor(channel) {
   for (const schedule of (channel && channel.schedules) || []) {
     scheduleBox.append(makeScheduleEditor(schedule));
   }
+  const updateScheduleCount = () => {
+    const count = scheduleBox.querySelectorAll(".schedule-editor").length;
+    node.querySelector(".schedule-count").textContent = `(${count})`;
+  };
   node.querySelector(".ce-add-schedule").addEventListener("click", () => {
     scheduleBox.append(makeScheduleEditor(null));
+    updateScheduleCount();
   });
-  node.querySelector(".ce-remove").addEventListener("click", () => node.remove());
+  node.addEventListener("click", (event) => {
+    // The schedule's own handler removes it before the event bubbles here.
+    if (event.target.classList.contains("se-remove")) updateScheduleCount();
+  });
+  node.querySelector(".ce-remove").addEventListener("click", () => {
+    node.remove();
+    renumberChannels();
+  });
+  updateScheduleCount();
   return node;
+}
+
+function renumberChannels() {
+  const editors = $("channels-editor").querySelectorAll(".channel-editor");
+  editors.forEach((node, index) => {
+    node.querySelector(":scope > legend").textContent = `Frequency ${index + 1}`;
+  });
 }
 
 function collectSchedule(node) {
@@ -204,14 +224,21 @@ export function openStationForm(station, savedCallback) {
   channels.textContent = "";
   const list = (station && station.channels) || [null];
   for (const channel of list) channels.append(makeChannelEditor(channel));
+  renumberChannels();
   $("form-error").textContent = "";
   $("station-dialog").showModal();
+  $("station-dialog").scrollTop = 0;
+  $("f-name").focus();
 }
 
 export function initStationForm() {
   $("station-form").addEventListener("submit", submit);
   $("dialog-cancel").addEventListener("click", () => $("station-dialog").close());
+  $("dialog-cancel-bottom").addEventListener("click", () =>
+    $("station-dialog").close(),
+  );
   $("add-channel").addEventListener("click", () => {
     $("channels-editor").append(makeChannelEditor(null));
+    renumberChannels();
   });
 }

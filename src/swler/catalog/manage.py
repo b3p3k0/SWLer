@@ -18,6 +18,8 @@ from swler.catalog.models import (
     FREQ_MAX_HZ,
     FREQ_MIN_HZ,
     Channel,
+    Schedule,
+    Station,
 )
 from swler.catalog.repositories import (
     ChannelRepository,
@@ -179,6 +181,61 @@ class StationManager:
             self._stations.set_hidden(station_id, False)
         return self._serialize(station_id)
 
+    def merge(self, canonical_id: int, duplicate_id: int) -> dict[str, object]:
+        counts = {
+            "channels_moved": 0,
+            "channels_consolidated": 0,
+            "schedules_moved": 0,
+            "schedules_deduplicated": 0,
+            "tags_added": 0,
+            "notes_merged": 0,
+        }
+        with transaction(self._conn):
+            canonical = self._stations.get(canonical_id)
+            if canonical is None:
+                raise ManageError(404, "canonical station not found")
+            duplicate = self._stations.get(duplicate_id)
+            if duplicate is None:
+                raise ManageError(404, "duplicate station not found")
+            if canonical_id == duplicate_id:
+                raise ManageError(409, "a station cannot be merged into itself")
+            if canonical.source == "user":
+                raise ManageError(409, "canonical station must be source-backed")
+            if duplicate.source != "user":
+                raise ManageError(409, "duplicate station must be user-created")
+
+            duplicate_channels = self._channels.list_for_station(
+                duplicate_id, include_hidden=True
+            )
+            duplicate_schedules = {
+                channel.id: self._schedules.list_for_channel(
+                    channel.id, include_hidden=True
+                )
+                for channel in duplicate_channels
+            }
+            if any(
+                channel.source_key is not None for channel in duplicate_channels
+            ):
+                raise ManageError(409, "duplicate contains a source-owned channel")
+            if any(
+                schedule.source_key is not None
+                for schedules in duplicate_schedules.values()
+                for schedule in schedules
+            ):
+                raise ManageError(409, "duplicate contains a source-owned schedule")
+
+            self._merge_tags(canonical, duplicate, counts)
+            self._merge_notes(canonical, duplicate, counts)
+            self._merge_channels(
+                canonical,
+                duplicate_channels,
+                duplicate_schedules,
+                counts,
+            )
+            if not self._stations.delete(duplicate_id):
+                raise ManageError(409, "duplicate station could not be deleted")
+        return {"station": self._serialize(canonical_id), "counts": counts}
+
     # -- validation --------------------------------------------------------
 
     def _validate_tags(self, tags: tuple[str, ...]) -> None:
@@ -259,6 +316,113 @@ class StationManager:
         for name in current - desired:
             tag = self._tags.get_or_create(name)
             self._tags.remove_association(station_id, tag.id, "user")
+
+    def _merge_tags(
+        self,
+        canonical: Station,
+        duplicate: Station,
+        counts: dict[str, int],
+    ) -> None:
+        current = set(self._tags.user_tag_names(canonical.id))
+        incoming = set(self._tags.user_tag_names(duplicate.id))
+        for name in incoming - current:
+            tag = self._tags.get_or_create(name)
+            self._tags.add_association(canonical.id, tag.id, "user")
+            counts["tags_added"] += 1
+
+    def _merge_notes(
+        self,
+        canonical: Station,
+        duplicate: Station,
+        counts: dict[str, int],
+    ) -> None:
+        duplicate_notes = duplicate.notes.strip()
+        if not duplicate_notes:
+            return
+        canonical_notes = canonical.notes.strip()
+        if not canonical_notes:
+            self._stations.set_notes(canonical.id, duplicate.notes)
+            counts["notes_merged"] = 1
+            return
+        if duplicate_notes in self._merged_note_texts(canonical.notes):
+            return
+        merged = (
+            f"{canonical.notes.rstrip()}\n\n"
+            f"[From merged station: {duplicate.name}]\n{duplicate.notes}"
+        )
+        self._stations.set_notes(canonical.id, merged)
+        counts["notes_merged"] = 1
+
+    @staticmethod
+    def _merged_note_texts(notes: str) -> set[str]:
+        """Return canonical and previously appended merge-note bodies."""
+        parts = notes.split("\n\n[From merged station: ")
+        texts = {parts[0].strip()}
+        for part in parts[1:]:
+            _label, separator, body = part.partition("]\n")
+            texts.add((body if separator else part).strip())
+        return texts
+
+    def _merge_channels(
+        self,
+        canonical: Station,
+        duplicate_channels: list[Channel],
+        duplicate_schedules: dict[int, list[Schedule]],
+        counts: dict[str, int],
+    ) -> None:
+        canonical_by_pair = {
+            (channel.frequency_hz, channel.mode): channel
+            for channel in self._channels.list_for_station(
+                canonical.id, include_hidden=True
+            )
+        }
+        for duplicate_channel in duplicate_channels:
+            schedules = duplicate_schedules[duplicate_channel.id]
+            pair = (duplicate_channel.frequency_hz, duplicate_channel.mode)
+            canonical_channel = canonical_by_pair.get(pair)
+            if canonical_channel is None:
+                if not self._channels.move_user_channel(
+                    duplicate_channel.id, canonical.id
+                ):
+                    raise ManageError(409, "duplicate channel could not be moved")
+                canonical_by_pair[pair] = duplicate_channel
+                counts["channels_moved"] += 1
+                counts["schedules_moved"] += len(schedules)
+                continue
+
+            existing_keys = {
+                self._schedule_key(schedule)
+                for schedule in self._schedules.list_for_channel(
+                    canonical_channel.id, include_hidden=True
+                )
+            }
+            for schedule in schedules:
+                key = self._schedule_key(schedule)
+                if key in existing_keys:
+                    if not self._schedules.delete(schedule.id):
+                        raise ManageError(409, "duplicate schedule could not be deleted")
+                    counts["schedules_deduplicated"] += 1
+                    continue
+                if not self._schedules.move_user_schedule(
+                    schedule.id, canonical_channel.id
+                ):
+                    raise ManageError(409, "duplicate schedule could not be moved")
+                existing_keys.add(key)
+                counts["schedules_moved"] += 1
+            if not self._channels.delete(duplicate_channel.id):
+                raise ManageError(409, "duplicate channel could not be deleted")
+            counts["channels_consolidated"] += 1
+
+    @staticmethod
+    def _schedule_key(schedule: Schedule) -> tuple[object, ...]:
+        return (
+            schedule.days_mask,
+            schedule.start_min,
+            schedule.end_min,
+            schedule.valid_from,
+            schedule.valid_to,
+            schedule.hidden,
+        )
 
     def _apply_channels(
         self, station_id: int, source: str, specs: tuple[ChannelSpec, ...]

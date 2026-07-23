@@ -2,7 +2,7 @@
 
 This document covers architecture, configuration, protocols, data-model
 direction, safety, testing, operations, and licensing. It describes the
-shipped v1 build; nothing here is planned-but-absent.
+shipped application; planned work is identified explicitly.
 
 ## Overview
 
@@ -16,6 +16,12 @@ receive-audio streaming through one supervised FFmpeg encoder (Card 3), the
 responsive Listen web interface (Card 4), station management (Card 5), the
 seed catalog plus manual EiBi refresh (Card 6), and the user-level systemd
 services with install/uninstall/check scripts (Card 7).
+
+The v1.1 interface refresh keeps the same runtime and schema. It adds a compact
+broadcast-logbook presentation, groups every on-air channel beneath its
+station, keeps the now-playing strip pinned across all views, and adds a
+transactional operation for merging a user-created duplicate into a
+source-backed canonical station.
 
 ## Architecture
 
@@ -57,7 +63,8 @@ Current modules (all under `src/swler/`, src layout):
   edit, delete/hide, restore), `ui.py` (`GET /` renders the page).
 - `catalog/view.py` — the shared station serialization used by the read and
   management endpoints; `catalog/manage.py` — the `StationManager` service
-  (validation, ownership routing, transactional apply). `db.py` adds
+  (validation, ownership routing, transactional apply, safe custom-to-source
+  station merge). `db.py` adds
   `ensure_transaction`, a join-ambient context manager so a multi-statement
   repository method (which opens its own transaction standalone) instead joins
   the management request's single transaction — without the nesting that
@@ -287,6 +294,51 @@ retained hidden source channel → 409). Empty/whitespace `country`/`label`
 normalize to null; `notes` is stored verbatim. Custom stations hard-delete;
 source-backed stations hide; `restore` clears only `station.hidden`.
 
+**`POST /api/stations/{canonical_id}/merge`** — permanently folds one
+user-created duplicate into one source-backed canonical station. The strict
+JSON body is:
+
+```json
+{"duplicate_id": 20}
+```
+
+Both station ids must exist (**404** otherwise), must differ, the canonical
+station must remain source-backed, and the duplicate must be custom
+(invalid ownership or identical ids → **409**). The merge is one transaction:
+
+- canonical identity, source ownership, hidden state, and refresh eligibility
+  remain unchanged;
+- user tags are unioned;
+- duplicate notes fill an empty canonical note, or distinct text is appended
+  beneath `[From merged station: <name>]`;
+- nonconflicting duplicate channels and their schedules move to the canonical
+  station;
+- an identical frequency/mode keeps the canonical channel, label, and
+  visibility while unique user schedules move to it and exact schedule
+  duplicates are discarded; and
+- only the merged custom station is hard-deleted.
+
+The response contains the serialized canonical station and explicit counters:
+
+```json
+{
+  "station": {"id": 1, "...": "normal station projection"},
+  "counts": {
+    "channels_moved": 1,
+    "channels_consolidated": 1,
+    "schedules_moved": 2,
+    "schedules_deduplicated": 1,
+    "tags_added": 1,
+    "notes_merged": 1
+  }
+}
+```
+
+A validation or persistence failure rolls back every change. The operation
+never changes the canonical record's detached state: a still-attached station
+remains refreshable, while an already-detached station remains detached.
+Either way, merged user-owned data remains outside later source updates.
+
 ## Seed catalog & EiBi refresh
 
 **Seeding.** On first start (unless `seed_catalog = false`) `catalog/seed.py`
@@ -371,20 +423,47 @@ previous success. A success writes exactly one `sync_runs` row (status, season,
 and `added`/`updated`/`hidden`/`skipped` — true state transitions only) inside
 the same transaction and publishes an `event: catalog` SSE frame.
 
-**`GET /`** — the server-rendered Listen page (Jinja2, autoescaped). One page,
-three client-side views (Listen / Stations / Settings; hash-routed): desktop
-compact top navigation, mobile fixed bottom navigation. The client is vanilla
-ES modules with a small store fed by `/api/status`, `/api/stations`, and the
-SSE stream — SSE `status` frames are authoritative across devices. The Listen
-view shows only channels with `on_air: true` under "On air now", honest
-empty/loading/error states otherwise. Dynamic text is rendered exclusively via
-`textContent`/`<template>` cloning (no HTML injection); no external assets are
-referenced. Audio playback is owned by the explicit Listen tap (user gesture);
-across encoder `error → running` transitions the player reconnects only while
-the user still wants audio, a rejected `play()` shows "Tap Listen to resume"
-instead of retry loops, and Stop/`pagehide` tears the stream down. Tune
-feedback covers pending, verified, read-back mismatch, superseded, and
-422/502/503 errors.
+**`GET /`** — the server-rendered application (Jinja2, autoescaped). One page,
+three client-side views (Listen / Stations / Settings; hash-routed) in a
+compact broadcast-logbook design. An opaque sticky region contains the
+masthead and now-playing strip across all views. Desktop uses compact top
+navigation and frequency tables; tablet/mobile use stacked station groups,
+with fixed bottom navigation on phones. Breakpoints are mobile ≤767 px,
+tablet 768–1023 px, and desktop ≥1024 px. Flat charcoal surfaces, off-white
+text, restrained amber, hairline rules, and 0–4 px corners replace gradients,
+glow, shadows, pills, and card-heavy spacing. Interactive hit areas remain at
+least 44 px.
+
+The client is vanilla ES modules with a small store fed by `/api/status`,
+`/api/stations`, and the SSE stream — SSE `status` frames are authoritative
+across devices. The Listen view shows only channels with `on_air: true` under
+"On air now", groups them by alphabetically sorted station, and sorts each
+station's channels by ascending frequency. Search covers station, country,
+tags, channel label (shown as **Site / service**), formatted frequency, and raw
+Hz; category filters apply to the station. The actual tuned frequency/mode row
+is highlighted without a card, glow, or meter. Manual tuning stays compact:
+open on desktop and collapsed on mobile.
+
+Audio playback is owned by the explicit Listen tap (user gesture). The action
+immediately changes from Play/Listen to a Stop square and
+`Loading stream…`; the browser `playing` event reports `Listening`, and
+`waiting`/`stalled` report `Buffering…`. Stop closes and clears the media
+stream and returns to `Audio ready`. Across encoder `error → running`
+transitions the player reconnects only while the user still wants audio; a
+rejected `play()` shows "Tap Listen to resume" instead of retry loops; Stop
+and `pagehide` tear the stream down.
+
+The Stations view is master-detail on desktop: a searchable station index at
+left and selected-station metadata plus its frequency table at right.
+Tablet/mobile use expandable station groups. The denser add/edit dialog labels
+each channel separately and collapses schedule fields until needed. Its merge
+flow offers a searchable custom-station picker, conflict preview, explicit
+irreversible confirmation, completion counts, and a catalog refresh after
+success.
+
+Dynamic text is rendered exclusively via `textContent`/`<template>` cloning
+(no HTML injection); no external assets are referenced. Tune feedback covers
+pending, verified, read-back mismatch, superseded, and 422/502/503 errors.
 
 **Same-origin guard** (mutations only): `Content-Type` must be
 `application/json` (parameters like `charset` accepted). `Host` must be a bare,
@@ -424,10 +503,15 @@ Tables (schema version 1):
 non-null `source_key` is source-owned (a refresh updates or hides it); a NULL
 `source_key` is user-added (a refresh never touches it, and it is hard-
 deletable). Source-owned records hide instead of hard-deleting. A user edit to a
-station's `name`, or to a source-owned channel's `frequency_hz`/`mode`, sets
-`detached=1` on the whole station and stops later source overwrites. User-owned
-state — station `notes`, station and channel `hidden`, and `source='user'` tags
-— always survives a refresh.
+station's `name`/`country`, or to a source-owned channel's
+`frequency_hz`/`mode`/`label`, sets `detached=1` on the whole station and stops
+later source overwrites. User-owned state — station `notes`, station/channel/
+schedule `hidden`, and `source='user'` tags — always survives a refresh.
+
+Station merge does not add a table or migration. It reuses the same ownership
+model: the canonical source row and source-keyed children remain source-owned,
+while moved custom children retain null source keys and therefore survive
+refresh.
 
 These rules are enforced in the repositories, not left to callers: every
 `update_source_fields` method is a single guarded UPDATE that applies only to a
@@ -516,6 +600,16 @@ Tests mirror the package under `tests/`:
   integration incl. MP3 sync-byte verification and idle-stop reap
   (`test_integration_ffmpeg.py`).
 
+**v1.1 acceptance coverage (validated 2026-07-23)** adds audio-state and glyph
+transitions, grouped station rendering and ordering, tuned-row highlighting,
+merge ownership/conflict/preservation/rollback cases, and a static flat-style
+audit. The full suite passes 321 tests; Ruff, strict mypy, all-module
+`deno check`, and diff/file-size checks are clean. Chromium visual inspection
+passed at 1440 px and 390 px. Manual HI acceptance remains required for real
+audio/merge interaction, keyboard and touch feel, the 768 px layout, and
+extended sticky-player/no-overflow behavior. The approved illustrative layout
+contracts are cataloged in `docs/mockups/README.md`.
+
 Run them with `.venv/bin/python -m pytest`. Lint with `.venv/bin/ruff check .`
 and type-check with `.venv/bin/mypy src`.
 
@@ -536,6 +630,10 @@ python3.14 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 .venv/bin/swler
 ```
+
+Uvicorn graceful shutdown is capped at five seconds so long-lived SSE
+connections cannot block a service restart indefinitely. Connected browsers
+reconnect after the replacement process starts.
 
 Dependency versions are pinned as exact top-level versions in `pyproject.toml`;
 `requirements.lock` holds the full resolved runtime closure (fastapi, uvicorn,

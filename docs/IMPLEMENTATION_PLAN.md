@@ -1,9 +1,8 @@
-# SWLer v1 — Implementation & Supervisory Plan
+# SWLer — Implementation & Supervisory Plan
 
-The authoritative, HI-approved plan for building SWLer v1 across task cards, plus
-the supervisory workflow around it. This document is the source of truth; it does
-not depend on chat history. Card 0 is complete and validated; Cards 1–7 carry
-their approved scope, acceptance criteria, and downstream planning prompt.
+The authoritative, HI-approved plan for SWLer v1 and the v1.1 UI/catalog
+touch-up, plus the supervisory workflow around them. This document is the
+source of truth and does not depend on chat history.
 
 ## 1. Product & runtime
 
@@ -439,7 +438,105 @@ End-to-end checks HI runs to accept v1:
 
 Cards 0–6 committed (`7da92e9`, `ab8faf3`, `b1b7a41`, `c650320`, `933764e`,
 `995191a`, `eed55ac`). Cards 0–7 are complete in software and accepted after
-RA review; the manual HI pass remains pending: reboot survival, LAN/Tailscale
-reachability, audible playback, and the responsive/keyboard browser checks
-(headless Chromium automation remains tooling-blocked, not retried). Working
-on branch `main`; no commits by the DA; no push to any remote.
+RA review. HI reported on 2026-07-23 that v1 is working well; any individual
+items from the formal checklist not separately recorded remain unclaimed.
+Working on branch `main`; no push to any remote.
+
+## 14. v1.1 — Broadcast-logbook UI and station consolidation
+
+The approved v1.1 direction is a compact, flat, information-dense
+**broadcast logbook**. It removes gradients, glow, shadows, oversized padding,
+large radii, pill overload, and card-heavy station presentation while
+preserving 44 px interaction targets and every receive-only safety invariant.
+There is no Node/frontend framework, new runtime dependency, database
+migration, radio-protocol change, or audio-server change.
+
+Approved illustrative layout contracts:
+
+- [Desktop Listen](mockups/v1.1-desktop-listen.png)
+- [Desktop Stations](mockups/v1.1-desktop-stations.png)
+- [Mobile Listen](mockups/v1.1-mobile-listen.png)
+- [Mobile Stations](mockups/v1.1-mobile-stations.png)
+
+For v1.1 Codex and its bounded subagents perform the implementation; the root
+Codex agent reviews and owns local commits. Claude is not used.
+
+### v1.1 Card 1 — Flat visual foundation and global player — COMPLETE (software)
+
+- One opaque sticky application-chrome region holds the masthead and
+  now-playing strip across Listen, Stations, and Settings.
+- Stopped uses Play/Listen; requested or playing uses a Stop square. State text
+  progresses through `Loading stream…`, `Listening`, `Buffering…`, and
+  `Audio ready` from the corresponding browser media events.
+- Breakpoints: mobile ≤767 px, tablet 768–1023 px, desktop ≥1024 px.
+
+Accept: player remains visible and usable while navigating/scrolling; Stop
+actually closes the stream; accessible labels track the glyph and visible
+state; flat-style and 44 px target contracts hold.
+
+### v1.1 Card 2 — Grouped Listen directory — COMPLETE (software)
+
+- Render one alphabetically sorted station group with every on-air channel
+  sorted by frequency; show the existing channel label as **Site / service**.
+- Search covers station, country, tags, channel label, and frequency; category
+  filters apply at station level.
+- Highlight the actual tuned frequency/mode row. Desktop uses a compact table;
+  mobile uses stacked rows without horizontal page overflow.
+- Manual tuning stays compact, open on desktop and collapsed on mobile.
+
+Accept: WRMI, Radio Romania, and other multi-frequency organizations appear
+once with all active channels; search/filter/tune behavior and honest
+loading/empty/error states remain correct.
+
+### v1.1 Card 3 — Station workspace and safe duplicate merge — COMPLETE (software)
+
+- Desktop Stations becomes a searchable master-detail workspace; smaller
+  layouts use expandable station groups. Channel forms are denser and schedule
+  fields stay collapsed until needed.
+- Add `POST /api/stations/{canonical_id}/merge` with the strict body
+  `{"duplicate_id": <integer>}`. Only a source-backed canonical station and a
+  distinct custom duplicate may be merged.
+- One transaction preserves canonical source identity and refresh eligibility,
+  unions user tags and distinct notes, reparents nonconflicting custom
+  channels/schedules, consolidates frequency/mode conflicts into the canonical
+  channel with unique user schedules, then deletes only the custom duplicate.
+- The UI supplies a searchable custom-station picker, conflict preview,
+  irreversible confirmation, completion summary, and catalog reload.
+
+Accept: 404/409 ownership cases, note/tag/channel/schedule preservation,
+conflict deduplication, complete rollback on failure, restart persistence, and
+later EiBi-refresh survival are proven.
+
+### v1.1 Card 4 — Documentation, regression, and HI handoff — COMPLETE (software)
+
+- Keep the README short; record architecture and transactional merge rules in
+  the technical reference; preserve the approved mockups as illustrative
+  references.
+- Run pytest, Ruff, mypy, file-size audit, package/static checks, and the
+  receive-only/forbidden-UI scans.
+- RA reviews and commits accepted work locally; no push.
+
+Software validation run 2026-07-23: 321 pytest tests passed (one known upstream
+Starlette TestClient deprecation warning); Ruff and strict mypy are clean; all
+browser modules pass `deno check`; `git diff --check`, package/static-asset
+checks, receive-only/forbidden-UI scans, mockup byte-integrity checks, and the
+file-size audit pass. Chromium visual inspection passed at 1440 px and 390 px.
+The live user service restarted in five seconds with three SSE clients
+connected, returned healthy, and accepted their automatic reconnections.
+Real audio timing, merge interaction, keyboard/touch feel, 768 px inspection,
+and the complete HI checklist below remain unclaimed until HI runs them.
+
+## 15. v1.1 HI acceptance
+
+1. At 390, 768, and 1440 px, confirm the pinned player never obstructs content
+   and the page has no horizontal overflow.
+2. Listen immediately reports `Loading stream…`, then `Listening`; a stall
+   reports `Buffering…`; the active control is a Stop square and closes audio.
+3. Confirm WRMI and Radio Romania render once with all on-air frequencies.
+4. Verify search, categories, row highlighting, Tune, manual modes, keyboard
+   focus, and touch targets.
+5. Create a throwaway custom duplicate, preview and merge it into a
+   source-backed station, then verify notes, tags, channels, schedules, restart
+   persistence, and EiBi-refresh survival.
+6. Confirm flat styling has no gradients, glow, excessive cards/pills, or
+   transmit controls.

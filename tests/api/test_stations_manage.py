@@ -1,6 +1,9 @@
 """Station management endpoints: create, edit, delete/hide, restore."""
 
+import sqlite3
 from contextlib import closing
+
+import pytest
 
 from swler.catalog.models import DAILY_MASK
 from swler.catalog.repositories import (
@@ -17,6 +20,15 @@ def _create(client, **overrides):
     body = {"name": "My Station", "channels": [dict(_CHANNEL)]}
     body.update(overrides)
     return client.post("/api/stations", json=body)
+
+
+def _catalog_fingerprint(app) -> dict[str, list[tuple[object, ...]]]:
+    tables = ("stations", "channels", "schedules", "tags", "station_tags")
+    with closing(app.state.db.connect()) as conn:
+        return {
+            table: [tuple(row) for row in conn.execute(f"SELECT * FROM {table}")]
+            for table in tables
+        }
 
 
 def _seed_source_station(app):
@@ -540,6 +552,273 @@ def test_delete_and_restore_unknown(app_client):
     client, _app = app_client
     assert client.request("DELETE", "/api/stations/999999", json={}).status_code == 404
     assert client.request("POST", "/api/stations/999999/restore", json={}).status_code == 404
+
+
+# -- merge -----------------------------------------------------------------
+
+
+def test_merge_preserves_canonical_and_unions_custom_data(app_client):
+    client, app = app_client
+    canonical_id, canonical_channel_id, canonical_schedule_id = (
+        _seed_source_station(app)
+    )
+    with closing(app.state.db.connect()) as conn:
+        stations = StationRepository(conn)
+        tags = TagRepository(conn)
+        stations.set_notes(canonical_id, "Canonical notes")
+        stations.set_hidden(canonical_id, True)
+        music = tags.get_or_create("Music")
+        tags.add_association(canonical_id, music.id, "user")
+        # A source season is importer metadata, not part of the user-visible
+        # schedule identity used when consolidating an exact custom duplicate.
+        conn.execute(
+            "UPDATE schedules SET season_code = 'A26' WHERE id = ?",
+            (canonical_schedule_id,),
+        )
+
+    duplicate = _create(
+        client,
+        name="Radio X duplicate",
+        notes="Local reception note",
+        tags=["Music", "Utilities"],
+        channels=[
+            {
+                "frequency_hz": 9_500_000,
+                "mode": "AM",
+                "label": "duplicate label",
+                "hidden": True,
+                "schedules": [
+                    {"days_mask": 127, "start_min": 0, "end_min": 600},
+                    {"days_mask": 127, "start_min": 600, "end_min": 1200},
+                ],
+            },
+            {
+                "frequency_hz": 12_345_000,
+                "mode": "USB",
+                "label": "Custom service",
+                "schedules": [
+                    {"days_mask": 31, "start_min": 120, "end_min": 240}
+                ],
+            },
+        ],
+    ).json()
+
+    response = client.post(
+        f"/api/stations/{canonical_id}/merge",
+        json={"duplicate_id": duplicate["id"]},
+    )
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    body = response.json()
+    assert body["counts"] == {
+        "channels_moved": 1,
+        "channels_consolidated": 1,
+        "schedules_moved": 2,
+        "schedules_deduplicated": 1,
+        "tags_added": 1,
+        "notes_merged": 1,
+    }
+
+    station = body["station"]
+    assert station["id"] == canonical_id
+    assert station["name"] == "Radio X"
+    assert station["country"] == "X"
+    assert station["source"] == "eibi"
+    assert station["detached"] is False
+    assert station["hidden"] is True
+    assert station["notes"] == (
+        "Canonical notes\n\n"
+        "[From merged station: Radio X duplicate]\nLocal reception note"
+    )
+    assert station["user_tags"] == ["Music", "Utilities"]
+    assert station["source_tags"] == ["International"]
+
+    by_frequency = {
+        channel["frequency_hz"]: channel for channel in station["channels"]
+    }
+    source_channel = by_frequency[9_500_000]
+    assert source_channel["id"] == canonical_channel_id
+    assert source_channel["label"] is None
+    assert source_channel["hidden"] is False
+    assert {item["id"] for item in source_channel["schedules"]} >= {
+        canonical_schedule_id
+    }
+    assert [(item["start_min"], item["end_min"]) for item in source_channel["schedules"]] == [
+        (0, 600),
+        (600, 1200),
+    ]
+    moved_channel = by_frequency[12_345_000]
+    assert moved_channel["label"] == "Custom service"
+    assert moved_channel["user_added"] is True
+    assert moved_channel["schedules"][0]["user_added"] is True
+    assert all(
+        item["id"] != duplicate["channels"][0]["schedules"][0]["id"]
+        for item in source_channel["schedules"]
+    )
+    assert client.patch(
+        f"/api/stations/{duplicate['id']}", json={"notes": "gone"}
+    ).status_code == 404
+    with closing(app.state.db.connect()) as conn:
+        stations = StationRepository(conn)
+        channels = ChannelRepository(conn)
+        assert stations.update_source_fields(
+            canonical_id,
+            name="Radio X refreshed",
+            country="X",
+            source_url="http://example.test/source",
+        )
+        assert channels.get(moved_channel["id"]) is not None
+
+
+def test_merge_note_copy_and_distinct_note_behavior(app_client):
+    client, app = app_client
+    canonical_id, _channel_id, _schedule_id = _seed_source_station(app)
+    first = _create(client, name="First", notes="Receiver note").json()
+    copied = client.post(
+        f"/api/stations/{canonical_id}/merge",
+        json={"duplicate_id": first["id"]},
+    ).json()
+    assert copied["station"]["notes"] == "Receiver note"
+    assert copied["counts"]["notes_merged"] == 1
+
+    second = _create(client, name="Second", notes="  Receiver note  ").json()
+    unchanged = client.post(
+        f"/api/stations/{canonical_id}/merge",
+        json={"duplicate_id": second["id"]},
+    ).json()
+    assert unchanged["station"]["notes"] == "Receiver note"
+    assert unchanged["counts"]["notes_merged"] == 0
+
+
+def test_merge_does_not_repeat_a_previously_appended_note(app_client):
+    client, app = app_client
+    canonical_id, _channel_id, _schedule_id = _seed_source_station(app)
+    with closing(app.state.db.connect()) as conn:
+        StationRepository(conn).set_notes(canonical_id, "Canonical note")
+
+    first = _create(client, name="First duplicate", notes="Receiver note").json()
+    appended = client.post(
+        f"/api/stations/{canonical_id}/merge",
+        json={"duplicate_id": first["id"]},
+    ).json()
+    assert appended["counts"]["notes_merged"] == 1
+
+    second = _create(client, name="Second duplicate", notes=" Receiver note ").json()
+    unchanged = client.post(
+        f"/api/stations/{canonical_id}/merge",
+        json={"duplicate_id": second["id"]},
+    ).json()
+    assert unchanged["counts"]["notes_merged"] == 0
+    assert unchanged["station"]["notes"].count("Receiver note") == 1
+
+
+def test_merge_rejects_missing_identity_and_ownership_errors(app_client):
+    client, app = app_client
+    canonical_id, _channel_id, _schedule_id = _seed_source_station(app)
+    custom_a = _create(client, name="A").json()["id"]
+    custom_b = _create(
+        client,
+        name="B",
+        channels=[{"frequency_hz": 10_000_000, "mode": "AM"}],
+    ).json()["id"]
+    other_source_id, _channel_id, _schedule_id = _seed_source_station_named(
+        app, "Radio Y", "ry"
+    )
+
+    assert client.post(
+        "/api/stations/999999/merge", json={"duplicate_id": custom_a}
+    ).status_code == 404
+    assert client.post(
+        f"/api/stations/{canonical_id}/merge", json={"duplicate_id": 999999}
+    ).status_code == 404
+    assert client.post(
+        f"/api/stations/{canonical_id}/merge",
+        json={"duplicate_id": canonical_id},
+    ).status_code == 409
+    assert client.post(
+        f"/api/stations/{custom_a}/merge", json={"duplicate_id": custom_b}
+    ).status_code == 409
+    assert client.post(
+        f"/api/stations/{canonical_id}/merge",
+        json={"duplicate_id": other_source_id},
+    ).status_code == 409
+
+
+def _seed_source_station_named(app, name: str, source_key: str):
+    with closing(app.state.db.connect()) as conn:
+        stations = StationRepository(conn)
+        channels = ChannelRepository(conn)
+        schedules = ScheduleRepository(conn)
+        station = stations.create(name, "eibi", source_key=source_key)
+        channel = channels.add(
+            station.id, 11_000_000, "AM", source_key=f"{source_key}-channel"
+        )
+        schedule = schedules.add(
+            channel.id,
+            DAILY_MASK,
+            0,
+            600,
+            source_key=f"{source_key}-schedule",
+        )
+    return station.id, channel.id, schedule.id
+
+
+def test_merge_strict_body_and_same_origin_guard(app_client):
+    client, app = app_client
+    canonical_id, _channel_id, _schedule_id = _seed_source_station(app)
+    duplicate_id = _create(client).json()["id"]
+    url = f"/api/stations/{canonical_id}/merge"
+
+    assert client.post(url, json={}).status_code == 422
+    assert client.post(
+        url, json={"duplicate_id": duplicate_id, "extra": True}
+    ).status_code == 422
+    assert client.post(url, json={"duplicate_id": str(duplicate_id)}).status_code == 422
+    assert client.post(
+        url,
+        content=b'{"duplicate_id": 1}',
+        headers={"content-type": "text/plain"},
+    ).status_code == 415
+    assert client.post(
+        url,
+        json={"duplicate_id": duplicate_id},
+        headers={"origin": "http://evil.example"},
+    ).status_code == 403
+
+
+def test_merge_rolls_back_every_change_when_final_delete_fails(app_client):
+    client, app = app_client
+    canonical_id, _channel_id, _schedule_id = _seed_source_station(app)
+    duplicate = _create(
+        client,
+        name="Rollback duplicate",
+        notes="must roll back",
+        tags=["Utilities"],
+        channels=[
+            {
+                "frequency_hz": 12_345_000,
+                "mode": "USB",
+                "schedules": [
+                    {"days_mask": 127, "start_min": 0, "end_min": 1440}
+                ],
+            }
+        ],
+    ).json()
+    before = _catalog_fingerprint(app)
+    with closing(app.state.db.connect()) as conn:
+        conn.execute(
+            "CREATE TRIGGER reject_test_station_delete "
+            "BEFORE DELETE ON stations "
+            f"WHEN OLD.id = {int(duplicate['id'])} "
+            "BEGIN SELECT RAISE(ABORT, 'test delete failure'); END"
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="test delete failure"):
+        client.post(
+            f"/api/stations/{canonical_id}/merge",
+            json={"duplicate_id": duplicate["id"]},
+        )
+    assert _catalog_fingerprint(app) == before
 
 
 # -- guard -----------------------------------------------------------------

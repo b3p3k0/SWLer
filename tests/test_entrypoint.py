@@ -27,6 +27,7 @@ def test_main_passes_settings_to_uvicorn(monkeypatch, tmp_path):
     assert captured["host"] == "127.0.0.1"
     assert captured["port"] == 9100
     assert captured["log_level"] == "warning"
+    assert captured["timeout_graceful_shutdown"] == 5
 
 
 def test_main_exits_2_with_message_on_invalid_config(monkeypatch, tmp_path, capsys):
