@@ -255,6 +255,17 @@ async def test_listener_count_changes_publish_audio_events():
     assert service.state.started_at is None  # stopped -> null
 
 
+async def test_listener_observer_receives_every_count_transition():
+    counts = []
+    service = make_service(script_argv(STEADY), listener_observer=counts.append)
+    first = await service.register()
+    second = await service.register()
+    await service.unregister(first)
+    await service.unregister(second)
+    await service.stop()
+    assert counts == [1, 2, 1, 0, 0]
+
+
 async def test_retirement_race_register_during_supervisor_exit():
     """RA reproduction: supervisor queued on the lock at its exit decision,
     register queued behind it. A listener accepted at the handoff must end up

@@ -788,7 +788,7 @@ round-robin and explicit ordering, lifecycle transitions, in-flight tune
 serialization, stop/replacement races, failure pausing, external tuning, and
 the no-listener grace period have dedicated deterministic coverage.
 
-### Card 3 — Strict APIs and shared-state integration
+### Card 3 — Strict APIs and shared-state integration — COMPLETE
 
 Add same-origin JSON APIs:
 
@@ -863,6 +863,12 @@ command, or transmit path is added.
 Acceptance: JSON/origin guards, CRUD and ordering, every state/control error,
 active replacement confirmation, manual-tune serialization, additive status,
 SSE reconnect snapshot, and route-allowlist regression.
+
+Validation: strict scan-set CRUD and scan-control API coverage includes
+same-origin/JSON guards, ordering, hidden/empty resolution, active replacement,
+manual tune pausing, offline and state errors, additive status and SSE
+snapshots. Audio listener counts and radio polling feed the shared scan service
+without adding a raw or transmit-capable command path.
 
 ### Card 4 — Hybrid Listen UI and Scan Set workspace
 

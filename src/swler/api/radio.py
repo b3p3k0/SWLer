@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from contextlib import suppress
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -19,6 +20,7 @@ from swler.radio.service import (
     TuneDisposition,
     TuneResult,
 )
+from swler.scan.service import ScanService, ScanStateError
 
 router = APIRouter()
 
@@ -78,7 +80,7 @@ class ReceiverPatchBody(BaseModel):
 async def get_events(request: Request) -> StreamingResponse:
     service: RadioService = request.app.state.radio
     return StreamingResponse(
-        sse_stream(service),
+        sse_stream(service, request.app.state.scan),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
@@ -87,11 +89,15 @@ async def get_events(request: Request) -> StreamingResponse:
     )
 
 
-async def sse_stream(service: RadioService) -> AsyncIterator[str]:
+async def sse_stream(
+    service: RadioService, scan: ScanService | None = None
+) -> AsyncIterator[str]:
     """SSE frames: initial status snapshot, then events, with heartbeats."""
     queue = service.events.subscribe()
     try:
         yield _frame("status", json.dumps(service.state.as_dict()))
+        if scan is not None:
+            yield _frame("scan", json.dumps(scan.state.as_dict()))
         while True:
             try:
                 async with asyncio.timeout(service.heartbeat_interval):
@@ -115,6 +121,9 @@ def _frame(event: str, payload: str) -> str:
 async def post_tune(body: TuneBody, request: Request) -> dict[str, object]:
     service: RadioService = request.app.state.radio
     try:
+        if request.app.state.scan.active:
+            with suppress(ScanStateError):
+                await request.app.state.scan.pause("manual_tune")
         outcome = await service.tune(body.frequency_hz, body.mode, body.passband_hz)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

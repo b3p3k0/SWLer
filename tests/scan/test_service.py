@@ -282,7 +282,8 @@ async def test_no_listener_grace_pauses_and_reconnect_cancels_countdown():
 
 
 async def test_external_radio_change_pauses_only_when_state_differs():
-    service = _service()
+    radio = FakeRadio()
+    service = _service(radio)
     await _start(service, [_channel(1, 1, 5_000_000)])
     await _wait_for(lambda: service.state.state == "settling")
 
@@ -292,6 +293,25 @@ async def test_external_radio_change_pauses_only_when_state_differs():
     service.radio_state_changed(5_001_000, "AM")
     await _wait_for(lambda: service.state.state == "paused")
     assert service.state.pause_reason == "external_tune"
+    calls = len(radio.calls)
+    await service.resume()
+    await _wait_for(lambda: len(radio.calls) == calls + 1)
+    assert radio.calls[-1][0] == 5_000_000
+    await service.stop()
+
+
+async def test_disconnect_updates_an_existing_pause_and_resume_retunes():
+    radio = FakeRadio()
+    service = _service(radio)
+    await _start(service, [_channel(1, 1, 5_000_000)])
+    await _wait_for(lambda: service.state.state == "settling")
+    await service.pause("no_listeners")
+
+    service.radio_state_changed(None, None)
+    assert service.state.pause_reason == "radio_disconnected"
+    calls = len(radio.calls)
+    await service.resume()
+    await _wait_for(lambda: len(radio.calls) == calls + 1)
     await service.stop()
 
 

@@ -7,6 +7,7 @@ from swler.config import Settings
 from swler.radio.events import EventBroadcaster
 from swler.radio.service import RadioService
 from swler.api.radio import sse_stream
+from swler.scan.service import ScanService
 
 pytestmark = pytest.mark.anyio
 
@@ -67,3 +68,14 @@ async def test_sse_stream_ends_on_broadcaster_close():
     with pytest.raises(StopAsyncIteration):
         await asyncio.wait_for(anext(stream), timeout=1.0)
     assert service.events.subscriber_count == 0
+
+
+async def test_sse_reconnect_snapshot_includes_scan_state():
+    radio = RadioService(Settings(), heartbeat_interval=5.0)
+    scan = ScanService(radio, radio.events)
+    stream = sse_stream(radio, scan)
+    assert (await anext(stream)).startswith("event: status\n")
+    frame = await anext(stream)
+    assert frame.startswith("event: scan\n")
+    assert json.loads(frame.split("data: ", 1)[1])["state"] == "idle"
+    await stream.aclose()

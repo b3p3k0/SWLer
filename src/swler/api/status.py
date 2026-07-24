@@ -33,6 +33,7 @@ def get_status(request: Request) -> dict[str, object]:
     return {
         "radio": radio_state,
         "audio": audio_state,
+        "scan": request.app.state.scan.state.as_dict(),
         "catalog": {"ready": True, "stations": stations, "channels": channels},
         "last_refresh": None if latest is None else _refresh_summary(latest),
     }

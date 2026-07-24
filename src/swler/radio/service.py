@@ -11,6 +11,7 @@ sequence; the rig is always left in a consistent, read-back state.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import asdict, dataclass, field, replace
 
@@ -134,6 +135,7 @@ class RadioService:
         connect_timeout: float = 3.0,
         command_timeout: float = 2.0,
         heartbeat_interval: float = 15.0,
+        state_observer: Callable[[int | None, str | None], None] | None = None,
     ) -> None:
         self._client = RigctldClient(
             settings.rigctld_host,
@@ -156,10 +158,16 @@ class RadioService:
         self._closing = False
         self._current_backoff = backoff_start  # observable for tests
         self._generation = 0
+        self._state_observer = state_observer
 
     @property
     def state(self) -> RadioState:
         return self._state
+
+    def set_state_observer(
+        self, observer: Callable[[int | None, str | None], None] | None
+    ) -> None:
+        self._state_observer = observer
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -513,6 +521,8 @@ class RadioService:
         self._state = state
         if core_changed:
             self.events.publish("status", state.as_dict())
+            if self._state_observer is not None:
+                self._state_observer(state.frequency_hz, state.mode)
         if receiver_changed:
             self.events.publish("receiver", state.receiver().as_dict())
         if signal_changed:

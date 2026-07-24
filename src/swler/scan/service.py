@@ -191,18 +191,27 @@ class ScanService:
         if (
             self._expected is None
             or self._state.state not in {"settling", "dwelling", "paused"}
-            or frequency_hz is None
-            or mode is None
-            or (frequency_hz, mode) == self._expected
         ):
             return
-        asyncio.create_task(self._pause_if_run(self._state.run_id, "external_tune"))
+        disconnected = frequency_hz is None or mode is None
+        if not disconnected and (frequency_hz, mode) == self._expected:
+            return
+        reason = "radio_disconnected" if disconnected else "external_tune"
+        if self._state.state == "paused":
+            if self._state.pause_reason == "manual_tune" and not disconnected:
+                return
+            index = self._state.index
+            if index is not None:
+                self._publish_paused(index, reason, self._state.error)
+            return
+        asyncio.create_task(self._pause_if_run(self._state.run_id, reason))
 
     async def _run(self, run_id: int) -> None:
         index = 0
         need_tune = True
         paused = False
         hold_after_tune = False
+        held_command: _Command | None = None
         try:
             while self._is_run(run_id):
                 item = self._queue[index]
@@ -217,16 +226,27 @@ class ScanService:
                         continue
                     if action == "resume":
                         paused = False
-                        self._publish_phase("settling", index, self._settle_seconds)
+                        need_tune = self._state.pause_reason in {
+                            "external_tune",
+                            "manual_tune",
+                            "radio_disconnected",
+                            "radio_error",
+                            "readback_mismatch",
+                        }
+                        if need_tune:
+                            self._publish_target("starting", index)
+                        else:
+                            self._publish_phase(
+                                "settling", index, self._settle_seconds
+                            )
                         self._finish_command(command)
-                        need_tune = False
                     elif action in {"next", "previous"}:
                         index = self._step_index(index, action)
                         paused = False
                         hold_after_tune = True
+                        held_command = command
                         need_tune = True
                         self._publish_target("starting", index)
-                        self._finish_command(command)
                     else:
                         self._finish_command(command, error="scan is already paused")
                     continue
@@ -240,14 +260,20 @@ class ScanService:
                     except (RadioUnavailableError, RigError) as exc:
                         paused = True
                         self._publish_paused(index, "radio_error", str(exc))
+                        self._finish_held_command(held_command)
+                        held_command = None
                         continue
                     except Exception:
                         paused = True
                         self._publish_paused(index, "radio_error", "tuning failed")
+                        self._finish_held_command(held_command)
+                        held_command = None
                         continue
                     if isinstance(outcome, TuneDisposition):
                         paused = True
                         self._publish_paused(index, "external_tune", outcome.status)
+                        self._finish_held_command(held_command)
+                        held_command = None
                         continue
                     self._expected = (item.frequency_hz, item.mode)
                     if not outcome.verified:
@@ -255,6 +281,16 @@ class ScanService:
                         self._publish_paused(
                             index, "readback_mismatch", "radio read-back did not match"
                         )
+                        self._finish_held_command(held_command)
+                        held_command = None
+                        continue
+                    if hold_after_tune:
+                        hold_after_tune = False
+                        paused = True
+                        need_tune = False
+                        self._publish_paused(index, "user", None)
+                        self._finish_held_command(held_command)
+                        held_command = None
                         continue
                     pending_command = self._take_command()
                     if pending_command is not None:
@@ -264,12 +300,6 @@ class ScanService:
                         if result is None:
                             return
                         index, paused, need_tune = result
-                        continue
-                    if hold_after_tune:
-                        hold_after_tune = False
-                        paused = True
-                        need_tune = False
-                        self._publish_paused(index, "user", None)
                         continue
                     need_tune = False
 
@@ -304,6 +334,8 @@ class ScanService:
                 need_tune = True
         finally:
             if self._is_run(run_id):
+                if held_command is not None:
+                    self._finish_command(held_command, error="scan stopped")
                 self._expected = None
                 self._queue = ()
                 self._fail_queued_commands("scan stopped")
@@ -393,6 +425,10 @@ class ScanService:
             command.future.set_result(self._state)
         else:
             command.future.set_exception(ScanStateError(error))
+
+    def _finish_held_command(self, command: _Command | None) -> None:
+        if command is not None:
+            self._finish_command(command)
 
     def _fail_queued_commands(self, message: str) -> None:
         while (command := self._take_command()) is not None:

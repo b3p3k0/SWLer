@@ -21,7 +21,22 @@ def _wait_for_radio(client, timeout=3.0):
 def test_envelope_shape_is_stable(app_client):
     client, _app = app_client
     body = client.get("/api/status").json()
-    assert set(body) == {"radio", "audio", "catalog", "last_refresh"}
+    assert set(body) == {"radio", "audio", "scan", "catalog", "last_refresh"}
+    assert body["scan"] == {
+        "state": "idle",
+        "run_id": 0,
+        "source": None,
+        "queue_length": 0,
+        "index": None,
+        "dwell_seconds": 15,
+        "loop": True,
+        "current": None,
+        "next": None,
+        "phase_started_at": None,
+        "phase_ends_at": None,
+        "pause_reason": None,
+        "error": None,
+    }
     assert set(body["audio"]) == {
         "state",
         "listeners",

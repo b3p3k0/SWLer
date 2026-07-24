@@ -18,6 +18,7 @@ from swler.catalog.db import initialize_database
 from swler.catalog.seed import apply_seed
 from swler.config import Settings
 from swler.radio.service import RadioService
+from swler.scan.service import ScanService
 
 # Resolved from the installed package, never the working directory.
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -38,12 +39,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.refresh_lock = threading.Lock()
         radio = RadioService(resolved)
         app.state.radio = radio
-        audio = AudioService(resolved, events=radio.events)
+        scan = ScanService(radio, radio.events)
+        app.state.scan = scan
+        radio.set_state_observer(scan.radio_state_changed)
+        audio = AudioService(
+            resolved,
+            events=radio.events,
+            listener_observer=scan.listener_count_changed,
+        )
         app.state.audio = audio
         radio.start()
         try:
             yield
         finally:
+            await scan.close()
+            radio.set_state_observer(None)
             await audio.stop()  # before radio: radio closes the broadcaster
             await radio.stop()
 

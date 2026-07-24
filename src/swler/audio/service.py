@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import asyncio
 from asyncio.subprocess import DEVNULL, PIPE, Process
+from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import asdict, dataclass, replace
 
@@ -84,6 +85,7 @@ class AudioService:
         backoff_start: float = 1.0,
         backoff_cap: float = 10.0,
         argv_override: list[str] | None = None,
+        listener_observer: Callable[[int], None] | None = None,
     ) -> None:
         self._source = settings.audio_source
         self._events = events
@@ -97,6 +99,7 @@ class AudioService:
         self._backoff_start = backoff_start
         self._backoff_cap = backoff_cap
         self._argv_override = argv_override
+        self._listener_observer = listener_observer
         self._lock = asyncio.Lock()
         self._listeners: dict[int, Listener] = {}
         self._next_id = 0
@@ -152,6 +155,7 @@ class AudioService:
                 self._supervisor = asyncio.create_task(self._supervise())
             count = len(self._listeners)
             self._apply(listeners=count)
+            self._notify_listener_count(count)
             if count == 1:
                 # Wake only on the real zero→one demand transition. The
                 # supervisor also waits on this signal during failure backoff
@@ -167,6 +171,7 @@ class AudioService:
             self._listeners.pop(listener.id, None)
             count = len(self._listeners)
             self._apply(listeners=count)
+            self._notify_listener_count(count)
             if count == 0 and not self._closing:
                 self._wake.set()  # let a between-processes supervisor retire
                 if (
@@ -211,6 +216,7 @@ class AudioService:
             self._offer(listener.queue, None)
         started = "unconfigured" if self._source is None else "stopped"
         self._apply(state=started, listeners=0, started_at=None)
+        self._notify_listener_count(0)
 
     # -- supervisor --------------------------------------------------------
 
@@ -429,3 +435,7 @@ class AudioService:
         if new_state != self._state:
             self._state = new_state
             self._events.publish("audio", new_state.as_dict())
+
+    def _notify_listener_count(self, count: int) -> None:
+        if self._listener_observer is not None:
+            self._listener_observer(count)
