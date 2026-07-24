@@ -23,6 +23,12 @@ station, keeps the now-playing strip pinned across all views, and adds a
 transactional operation for merging a user-created duplicate into a
 source-backed canonical station.
 
+v1.2 adds typed receive controls, signal/overflow polling, browser-local
+themes, layered schedule views, and bundled content version 2. v1.3 adds schema
+migration 3 for saved Scan Sets and one server-owned catalog audition loop.
+The loop tunes known channels only; native IC-7300/Hamlib band scanning is
+never invoked and is not representable through SWLer.
+
 ## Architecture
 
 Current modules (all under `src/swler/`, src layout):
@@ -30,8 +36,8 @@ Current modules (all under `src/swler/`, src layout):
 - `config.py` — loads and validates settings from a TOML file into a frozen
   `Settings` dataclass.
 - `main.py` — the app factory `create_app(settings=None)` builds a FastAPI app
-  whose title and health-page heading come from `settings.app_name`, and exposes
-  `GET /health` (JSON) and `GET /` (an inline HTML health page). The module-level
+  whose title comes from `settings.app_name`, and exposes `GET /health` (JSON)
+  and the server-rendered application at `GET /`. The module-level
   `app = create_app()` uses default settings and is the ASGI callable for
   importers of `swler.main:app`.
 - `__main__.py` — the console entrypoint (`main()`): it loads settings, builds
@@ -45,7 +51,7 @@ Current modules (all under `src/swler/`, src layout):
   The app lifespan calls `initialize_database(settings)` on startup and stores
   the `Database` handle on `app.state.db`.
 - `radio/` — receive-only rigctld integration: `client.py` (the typed wire
-  client and the **only** command path; four-command allowlist), `service.py`
+  client and the **only** command path; closed receive-command allowlist), `service.py`
   (`RadioState`, serialized tune coordinator with latest-accepted semantics,
   1 Hz poller, reconnect/backoff), `events.py` (generic named-event
   broadcaster). The lifespan builds one `RadioService` on `app.state.radio`,
@@ -56,9 +62,13 @@ Current modules (all under `src/swler/`, src layout):
   last, and restarts with backoff on encoder failure while listeners remain.
   The lifespan builds one `AudioService` on `app.state.audio` sharing the
   radio's event broadcaster.
+- `scan/` — `queue.py` resolves immutable Quick Scan or saved-set channel
+  snapshots; `service.py` owns the one shared tune/settle/dwell state machine,
+  command serialization, listener grace timer, and scan SSE state.
 - `api/` — HTTP routers: `guards.py` (same-origin + JSON mutation guard),
   `status.py` (`GET /api/status`), `radio.py` (`GET /api/events`,
-  `POST /api/tune`), `audio.py` (`GET /api/audio/stream`), `stations.py`
+  `POST /api/tune`), `audio.py` (`GET /api/audio/stream`), `scan.py` (Scan Set
+  CRUD and shared scan control), `stations.py`
   (`GET /api/stations` with server-side filters), `stations_manage.py` (create,
   edit, delete/hide, restore), `ui.py` (`GET /` renders the page).
 - `catalog/view.py` — the shared station serialization used by the read and
@@ -71,7 +81,7 @@ Current modules (all under `src/swler/`, src layout):
   `transaction` rejects.
 - `templates/` + `static/` — the Listen interface: one Jinja2 page
   (`listen.html`) and vanilla CSS/JS modules (`state`, `radio`, `audio`,
-  `stations`, `app`). Both directories resolve from the installed package
+  `stations`, `scan`, `app`). Both directories resolve from the installed package
   path (never the working directory) and ship inside the wheel.
 
 The app version reported by `/health` is read once from installed package
@@ -219,8 +229,7 @@ ownership — including request cancellation — unregisters the listener.
 
 Served by the app itself; no auth, no CORS, trusted LAN/Tailscale only.
 
-**`GET /api/status`** — stable envelope; future versions may extend values,
-never the shape:
+**`GET /api/status`** — additive status envelope:
 
 ```json
 {
@@ -230,6 +239,10 @@ never the shape:
                    "auto_notch", "signal", "updated_at", "error"},
   "audio":        {"state", "listeners", "max_listeners", "source",
                    "error", "started_at"},
+  "scan":         {"state", "run_id", "source", "queue_length", "index",
+                   "dwell_seconds", "loop", "current", "next",
+                   "phase_started_at", "phase_ends_at",
+                   "pause_reason", "error"},
   "catalog":      {"ready", "stations", "channels"},
   "last_refresh": null | {"source", "season", "status", "started_at",
                            "finished_at", "added", "updated", "skipped",
@@ -252,8 +265,10 @@ human `label`. Unavailable receive controls are null rather than guessed.
 events: `status` (radio state; also the initial frame on connect), `tuning`
 (`started | completed | superseded | error` with generation and request),
 `receiver` (full receive-control read-back), `meter` (signal/OVF), `audio`
-(the audio state object, including listener-count changes), and `catalog`
-(published after a successful EiBi refresh). Heartbeat comment every 15 s. Slow subscribers
+(the audio state object, including listener-count changes), `scan` (shared run
+transitions), and `catalog` (published after a successful EiBi refresh).
+Reconnect snapshots contain both `status` and `scan`. Heartbeat comment every
+15 s. Slow subscribers
 drop their oldest queued events; disconnecting always unsubscribes.
 
 **`GET /api/audio/stream`** — near-live receive audio, `audio/mpeg`, headers
@@ -285,6 +300,52 @@ listed above. Responses add a monotonic `generation`:
 current-mode filter errors are 422; an unimplemented/unavailable rig
 capability is 409; disconnected is 503; other rig failures are 502. The same
 JSON/same-origin guard applies.
+
+**Scan Sets** — `GET /api/scan-sets` lists named sets with ordered
+`channel_ids`; `GET /api/scan-sets/{id}` reads one; `POST /api/scan-sets`
+creates; `PATCH /api/scan-sets/{id}` atomically replaces metadata and
+membership; `DELETE /api/scan-sets/{id}` takes body `{}`. Mutations are strict
+same-origin JSON. Names trim to 1–80 characters and are case-insensitively
+unique; dwell is 15–60 seconds; membership is an ordered, duplicate-free list
+of at most 500 existing channel ids. Empty sets may be saved but cannot start.
+A hidden member remains referenced and is skipped only when a run snapshot is
+built.
+
+**`POST /api/scan/start`** starts the one shared run. The strict source is
+either:
+
+```json
+{"source":{"kind":"quick","q":"","tag":null,"include_watch":false},
+ "dwell_seconds":15,"loop":true,"replace_active":false,
+ "passbands":{"AM":6000,"USB":2400,"LSB":2400,"CW":500}}
+```
+
+or `{"source":{"kind":"set","scan_set_id":3}, ...}` with the same remaining
+fields. Quick Scan includes currently `on_air` channels and optionally
+unscheduled `watch` channels; it never includes `up_next` or `inactive`.
+Station groups are alphabetic and round-robin while frequencies within a
+station are ascending. A saved set keeps explicit order. Both resolve one
+immutable snapshot capped at 500 channels. Empty resolution or an
+unconfirmed active replacement is 409; missing set is 404; invalid shape,
+dwell, tag, or passband is 422; disconnected radio is 503.
+
+**`POST /api/scan/control`** takes exactly one action:
+`{"action":"pause|resume|next|previous|stop"}`. Pause holds the current
+channel. Previous/Next tune the adjacent item and remain paused. Resume
+re-settles a user-held channel, or safely retunes after manual/external tuning
+or a radio error. Stop is idempotent and leaves receive audio and the current
+radio frequency unchanged.
+
+The state machine is `starting → tuning → settling (1.5 s) → dwelling
+(15..60 s) → next`, ending or wrapping according to `loop`. Phase timestamps
+let clients derive progress without one-second server events. A single worker
+and command queue never cancel an in-flight tune halfway; run ids prevent stale
+work or client responses from replacing a newer run. Manual `/api/tune`,
+out-of-band radio polling changes, disconnect/read-back errors, and the last
+audio listener remaining absent for 15 seconds pause the run with an explicit
+reason. Reconnecting a listener never auto-resumes. Active state is ephemeral:
+application shutdown stops it before audio/radio teardown and restart always
+begins idle.
 
 **`GET /api/stations`** — read-only projection for the Listen view, evaluated
 against one request-consistent UTC instant; `Cache-Control: no-store` because
@@ -534,6 +595,9 @@ pending, verified, read-back mismatch, superseded, and 422/502/503 errors.
 Three token-only themes share the same layout: Logbook, Blue Dial, and Archive.
 Each supports System/Light/Dark appearance. `swler.theme` and
 `swler.appearance`, plus `swler.filter.<MODE>`, are local browser preferences.
+Quick Scan also stores `swler.scan.dwell`, `swler.scan.loop`, and
+`swler.scan.include_watch` in that browser. Saved-set names, defaults,
+membership, and order live in SQLite and are shared across browsers.
 An inline head bootstrap applies theme tokens before first paint; a storage
 listener synchronizes open tabs. Every palette is contrast-tested at WCAG AA.
 
@@ -551,7 +615,7 @@ mode with `foreign_keys=ON`, WAL journaling, and a 5 s busy timeout; the
 `transaction()` context manager is the only path that opens an explicit
 `BEGIN IMMEDIATE` and it rejects nesting.
 
-Tables (schema version 1):
+Tables (schema version 3):
 
 - **schema_migrations** (`version`, `applied_at`) — the authoritative version
   record. `PRAGMA user_version` mirrors it for quick inspection but is not the
@@ -570,6 +634,13 @@ Tables (schema version 1):
   `source`) with primary key `(station_id, tag_id, source)` so a tag can be both
   user- and source-owned; removing a source's associations leaves user ones.
 - **sync_runs** — refresh provenance, populated by the Card 6 refresh.
+- **app_meta** — application content-version markers, distinct from schema
+  versioning.
+- **scan_sets** — case-insensitively unique name, dwell seconds (15–60), loop
+  default, timestamps.
+- **scan_set_channels** — ordered explicit membership with primary key
+  `(scan_set_id, channel_id)`, unique `(scan_set_id, position)`, and cascading
+  foreign keys to sets/channels.
 
 **Ownership.** For a source-backed station, a channel or schedule with a
 non-null `source_key` is source-owned (a refresh updates or hides it); a NULL
@@ -602,7 +673,7 @@ checked against the previous day's weekday and validity.
 committed step). An existing populated database is snapshotted to a timestamped
 `.bak-*` file before an upgrade, never overwriting an existing backup. A failed
 migration rolls back with no schema, data, `schema_migrations`, or
-`user_version` change.
+`user_version` change. Migration 2 adds `app_meta`; migration 3 adds Scan Sets.
 
 ## Safety
 
@@ -632,7 +703,8 @@ Tests mirror the package under `tests/`:
   (`test_db.py`); version table, backup-before-migration, backup collision, and
   rollback-on-error (`test_migrations.py`); repository CRUD, hidden/detached, and
   ownership routing (`test_stations.py`, `test_channels.py`,
-  `test_schedules_repo.py`, `test_tags.py`); source-vs-user preservation
+  `test_schedules_repo.py`, `test_tags.py`, `test_scan_sets.py`);
+  source-vs-user preservation
   (`test_preservation.py`); UTC schedule evaluation incl. cross-midnight, Sun→Mon
   wrap, and validity dates (`test_schedule_eval.py`); startup lifespan and
   restart persistence (`test_startup.py`).
@@ -647,7 +719,8 @@ Tests mirror the package under `tests/`:
   shape/counts/last-refresh (`test_status.py`); tune endpoint status codes,
   SSE endpoint stream + disconnect cleanup, and the `/api/*` route allowlist
   (`test_radio_api.py`); audio endpoint precedence/limit/headers/leak-free
-  failure/disconnect cleanup (`test_audio_api.py`); Listen page shell,
+  failure/disconnect cleanup (`test_audio_api.py`); strict Scan Set and shared
+  run endpoints (`test_scan_api.py`); Listen page shell,
   forbidden-UI scan, static assets, and no external references
   (`test_ui.py`); the stations projection incl. visibility filtering and
   tri-state `on_air` (`test_stations_api.py`). Browser JavaScript has no Node
@@ -672,6 +745,11 @@ Tests mirror the package under `tests/`:
   no-shell proof (`test_service.py`); a deterministic real-FFmpeg lavfi sine
   integration incl. MP3 sync-byte verification and idle-stop reap
   (`test_integration_ffmpeg.py`).
+- `tests/scan/` — catalog/schedule-filtered Quick queues, explicit saved order,
+  hidden resolution and round-robin construction; deterministic injected-sleep
+  lifecycle tests for settle/dwell/loop, pause/step/resume/stop, in-flight
+  tune and replacement races, read-back/radio failures, external tuning, and
+  the no-listener grace timer.
 
 **v1.1 acceptance coverage (validated 2026-07-23)** adds audio-state and glyph
 transitions, grouped station rendering and ordering, tuned-row highlighting,
@@ -682,6 +760,13 @@ passed at 1440 px and 390 px. Manual HI acceptance remains required for real
 audio/merge interaction, keyboard and touch feel, the 768 px layout, and
 extended sticky-player/no-overflow behavior. The approved illustrative layout
 contracts are cataloged in `docs/mockups/README.md`.
+
+**v1.3 automated coverage (validated 2026-07-24)** brings the full suite to
+413 tests. Ruff and strict mypy are clean; every browser module passes
+`deno check`; static audits reject unsafe HTML insertion, gradients, glow,
+pill styling, recording/transmit UI, and unallowlisted API routes. File sizes
+remain within the project guardrails. Live IC-7300 behavior and responsive
+visual/touch feel remain HI acceptance items.
 
 Run them with `.venv/bin/python -m pytest`. Lint with `.venv/bin/ruff check .`
 and type-check with `.venv/bin/mypy src`.
@@ -706,7 +791,11 @@ python3.14 -m venv .venv
 
 Uvicorn graceful shutdown is capped at five seconds so long-lived SSE
 connections cannot block a service restart indefinitely. Connected browsers
-reconnect after the replacement process starts.
+reconnect after the replacement process starts. Shutdown stops the active scan
+before audio and radio services; no active-run row exists, so a restart never
+resurrects receiver motion. `rigctld` remains a typed tune/read-back transport:
+SWLer never sends Hamlib's scan command or delegates queue control to the
+IC-7300.
 
 Dependency versions are pinned as exact top-level versions in `pyproject.toml`;
 `requirements.lock` holds the full resolved runtime closure (fastapi, uvicorn,

@@ -261,3 +261,28 @@ Concise notes from finished work so later cards don't re-solve the same things.
 - **Theme preference has to run before CSS.** A tiny guarded head bootstrap
   prevents a light/dark flash; the larger module can then handle settings,
   system changes, and cross-tab storage events.
+
+## v1.3
+
+- **A scan is a server state machine, not a chain of browser timers.** One
+  shared receiver needs one authoritative queue, run id, and command worker;
+  otherwise tabs race, background timer throttling changes dwell, and closing
+  the initiating browser strands motion nobody can observe.
+- **Never cancel a tune halfway to make control feel immediate.** Pause, Stop,
+  and replacement queue behind the complete mode/frequency/read-back sequence.
+  A deterministic test caught the nastiest variant: Stop arriving while that
+  tune fails must still terminate the worker rather than leave it stranded.
+- **A control response can be older than its own SSE event.** The server
+  publishes synchronously before the HTTP response reaches JavaScript. Trust
+  ordered SSE for the current run and apply an HTTP snapshot only while
+  disconnected or when its `run_id` is newer.
+- **Resume semantics depend on why the run paused.** A user hold can continue
+  with only settling; manual/physical tuning, disconnect, protocol failure, or
+  read-back mismatch must retune and verify the queued channel first.
+- **Persist intent, resolve availability at run time.** Saved sets retain
+  hidden channel ids so source refresh/hide state cannot silently rewrite a
+  user's queue. The immutable run snapshot skips currently hidden rows; the
+  builder displays unavailable members explicitly instead of dropping them.
+- **Listener count is demand, not permission to auto-resume.** Zero listeners
+  starts a replaceable grace timer. A returning listener cancels the timer but
+  a run already paused stays paused, keeping remote shared state predictable.

@@ -48,8 +48,10 @@ occurs**. HI retains final authority and may intervene at any time.
 `rigctld` runs as a separate loopback service, bound `127.0.0.1:4532`: Hamlib
 model **3073**, the stable `by-id` device already recorded, **19200** baud, **PTT
 NONE**. SWLer's allowlist permits only get/set of receive **frequency** and
-**mode/passband**. Explicitly excluded: generic/raw CI-V, PTT, split, power,
-keying/Morse, memory operations, and transmit audio.
+**mode/passband**, plus the explicitly enumerated receive controls and
+read-only signal/overflow fields in the v1.2 section. Explicitly excluded:
+generic/raw CI-V, PTT, split, power, keying/Morse, memory operations, and
+transmit audio.
 
 Manual tuning: range **0.100–30.000 MHz**; modes **AM / USB / LSB / CW**;
 passbands AM **6000**, sideband **2400**, CW **500**. Requests are serialized to
@@ -70,7 +72,12 @@ an explicit Listen action.
 - `GET /api/status`
 - `GET /api/events` (SSE)
 - `POST /api/tune`
+- `PATCH /api/receiver`
 - `GET /api/audio/stream`
+- `GET/POST /api/scan-sets`
+- `GET/PATCH/DELETE /api/scan-sets/{id}`
+- `POST /api/scan/start`
+- `POST /api/scan/control`
 - `GET/POST /api/stations`
 - `PATCH/DELETE /api/stations/{id}`
 - `POST /api/stations/{id}/restore`
@@ -80,8 +87,9 @@ Mutations are JSON and require same-origin `Origin`/`Host`; no CORS.
 
 ## 6. Data model
 
-Tables: `stations`, `channels`, `schedules`, `tags`, their joins, and
-`sync_runs`, plus a schema version. Migrations and backups are transactional.
+Tables: `stations`, `channels`, `schedules`, `tags`, their joins, `sync_runs`,
+`app_meta`, `scan_sets`, and ordered `scan_set_channels`, plus a schema
+version. Migrations and backups are transactional.
 Schedules validate as UTC daily / weekdays / cross-midnight / season validity.
 Source notes and user tags survive a refresh; editing a source station's identity,
 frequency, or mode **detaches** it from its source; hidden stations survive;
@@ -915,7 +923,7 @@ keyboard and drag controls, shared SSE state drives sticky scan chrome, and
 manual/hidden/no-listener states remain explicit. Responsive HI inspection at
 the three target widths remains part of the final handoff.
 
-### Card 5 — Documentation, regression, and HI handoff
+### Card 5 — Documentation, regression, and HI handoff — COMPLETE (software; HI pending)
 
 Update the short README for Quick Scan, Scan Sets, dwell/settle behavior,
 manual pause, loop/stop semantics, shared control, and no-listener pausing.
@@ -935,6 +943,14 @@ Automated final gate:
 Also run all-module `deno check`, `git diff --check`, route/receive-only/static
 UI scans, mockup integrity, and the file-size audit. Commit locally only after
 HI acceptance and the explicit word `commit`; never push.
+
+Validation: 413 tests pass; Ruff and strict mypy are clean; every JavaScript
+module passes `deno check`; deployment shell scripts pass `bash -n`; diff,
+route, receive-only, unsafe-DOM, flat-style, mockup-hash, and file-size audits
+are clean. An isolated wheel build contains the new scan module, template, and
+bundled data. README, technical reference, lessons, and approved mockup index
+match the implementation. Live radio/audio and responsive HI acceptance remain
+intentionally unclaimed.
 
 ## 19. v1.3 HI acceptance
 

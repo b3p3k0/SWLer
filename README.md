@@ -13,7 +13,9 @@ through an external `rigctld` (live status, server-sent events, tuning) and
 streams the radio's **receive audio** as near-live MP3 over HTTP. Radio control
 is limited to tuning, receive filters, RF gain, squelch, AGC, preamp,
 attenuator, and receive-side noise processing. There is no transmit path of
-any kind, and nothing is ever recorded.
+any kind, and nothing is ever recorded. Quick Scan and saved Scan Sets audition
+known catalog frequencies in sequence; they do not sweep a band or invoke the
+radio's native scan.
 
 ## License
 
@@ -154,10 +156,10 @@ rigctld -m 3073 \
 
 The API (same host/port as the web app):
 
-- `GET /api/status` — radio/receiver state, signal strength, catalog counts,
+- `GET /api/status` — radio/receiver, audio, shared scan state, catalog counts,
   and the last refresh.
 - `GET /api/events` — server-sent events (`status`, `tuning`, `receiver`,
-  `meter`, `audio`, `catalog`) with heartbeats.
+  `meter`, `audio`, `scan`, `catalog`) with heartbeats.
 - `POST /api/tune` — JSON `{"frequency_hz": 9930000, "mode": "AM"}`; modes
   AM/USB/LSB/CW within 0.100–30.000 MHz; the response reports the read-back
   from the rig and whether it matched. If rigctld is down the app keeps running
@@ -181,6 +183,10 @@ The API (same host/port as the web app):
   nonconflicting channels, schedules, tags, and notes; JSON, same-origin only.
 - `POST /api/sources/eibi/refresh` — manual EiBi refresh (body exactly `{}`;
   same-origin only). Never runs automatically; any failure writes nothing.
+- `GET`/`POST /api/scan-sets`, `GET`/`PATCH`/`DELETE
+  /api/scan-sets/{id}` — server-persistent named channel queues.
+- `POST /api/scan/start` and `POST /api/scan/control` — start the shared
+  catalog audition loop or pause/resume/step/stop it.
 
 ## The web interface
 
@@ -204,6 +210,22 @@ The sticky receiver strip shows an approximate S-meter and OVF warning, filter
 width, and RF gain. Open **Receiver** for squelch, AGC, preamp, attenuator, NR,
 NB, and automatic notch. Filter preference is saved per mode in this browser;
 the other controls always show the radio's shared, actual state.
+
+Open **Scan** on Listen to audition the current **On air now** results. Search
+and category filters carry into Quick Scan; **Include Watch** also adds
+unscheduled watch frequencies. Choose a 15/30/45/60-second dwell and whether
+the queue loops. Tune/read-back and a short settling interval happen before
+each audible dwell. **Pause** holds the current station; Previous/Next step and
+remain held; Resume continues; Stop ends only the scan and leaves the current
+frequency and audio playing.
+
+**Manage sets** creates named server-shared queues from explicit station
+frequencies. Reorder with the arrow controls or drag, or apply
+**Round-robin stations** to spread a multi-frequency broadcaster through the
+queue. Manual or physical tuning pauses an active scan instead of fighting it.
+If the final browser listener disconnects, the scan pauses after 15 seconds and
+does not auto-resume. Active runs are shared across browsers but intentionally
+do not survive a SWLer restart; saved sets do.
 
 The Stations tab is a station workspace: choose one station, then manage its
 metadata and complete frequency table. Add a station with one or more channels
@@ -247,6 +269,9 @@ spelled out. Service logs: `journalctl --user -u swler.service` and
 - The EiBi refresh uses plain HTTP (the host's TLS certificate is expired);
   it is manual-only and any failure changes nothing.
 - One shared receiver: the latest tune wins across all devices.
+- One shared scan run: control actions from any browser affect everyone.
+- Scan dwell is 15–60 seconds plus a fixed 1.5-second post-tune settling
+  interval. Signal strength does not auto-hold or skip channels.
 - The S-meter label is an approximate Hamlib conversion, not calibrated test
   equipment.
 - rigctld restarts every 10 s while the radio is unplugged or powered off —

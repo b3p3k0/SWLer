@@ -1,7 +1,7 @@
 """GET /api/status — the stable status envelope.
 
-Top-level keys are fixed: future versions extend values, never the shape.
-``radio`` (live state), ``audio`` (the audio service state object),
+The envelope grows additively as shared services are introduced.
+``radio`` (live state), ``audio`` (the audio service state object), ``scan``,
 ``catalog`` (ready flag plus visible station/channel counts), ``last_refresh``
 (latest sync-run summary or null; reading it never triggers a refresh).
 """
