@@ -719,7 +719,7 @@ Validation: 385 tests pass; Ruff and strict mypy are clean. Migration 3,
 repository validation, atomic replacement, cascade behavior, and direct
 database constraints have dedicated coverage.
 
-### Card 2 — Shared scan service and queue construction
+### Card 2 — Shared scan service and queue construction — COMPLETE
 
 Add one `ScanService` owned by application lifespan. Its public immutable state
 is additive to `/api/status` and publishes `event: scan` only on transitions:
@@ -782,6 +782,11 @@ states; pause/stop/replacement races; stale timer/tune suppression; tune
 failure; manual/external tune; radio disconnect; zero-listener grace and
 reconnect; multiple listeners; shutdown; and proof that only existing typed
 receive tune commands reach the fake rig.
+
+Validation: 402 tests pass; Ruff and strict mypy are clean. Queue filtering,
+round-robin and explicit ordering, lifecycle transitions, in-flight tune
+serialization, stop/replacement races, failure pausing, external tuning, and
+the no-listener grace period have dedicated deterministic coverage.
 
 ### Card 3 — Strict APIs and shared-state integration
 

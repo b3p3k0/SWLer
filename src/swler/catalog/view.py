@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import datetime
+from typing import cast
 
 from swler.catalog.models import Channel, Schedule, Station
 from swler.catalog.repositories import (
@@ -64,6 +65,30 @@ def aggregate_on_air(channels: list[dict[str, object]]) -> str:
     return "unknown"
 
 
+def station_matches(
+    station: dict[str, object], *, q: str = "", tag: str | None = None
+) -> bool:
+    """Match the same station-level fields used by the Listen directory."""
+    tags = cast("list[str]", station["tags"])
+    channels = cast("list[dict[str, object]]", station["channels"])
+    if tag is not None and tag not in tags:
+        return False
+    needle = q.strip().casefold()
+    if not needle:
+        return True
+    haystack: list[str] = [
+        str(station["name"]),
+        str(station["country"] or ""),
+        str(station["notes"]),
+        *tags,
+    ]
+    for channel in channels:
+        haystack.append(str(channel["label"] or ""))
+        hz = int(cast("int", channel["frequency_hz"]))
+        haystack.extend((f"{hz / 1e6:.3f}", str(hz)))
+    return any(needle in field.casefold() for field in haystack)
+
+
 def _channel_dict(
     channel: Channel, schedules: list[Schedule], now: datetime
 ) -> dict[str, object]:
@@ -80,6 +105,7 @@ def _channel_dict(
         "id": channel.id,
         "frequency_hz": channel.frequency_hz,
         "mode": channel.mode,
+        "passband_hz": channel.effective_passband_hz,
         "label": channel.label,
         "hidden": channel.hidden,
         "user_added": channel.source_key is None,

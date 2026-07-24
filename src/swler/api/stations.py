@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 
 from swler.catalog.models import CATEGORY_TAGS
 from swler.catalog.repositories import StationRepository
-from swler.catalog.view import aggregate_on_air, serialize_station
+from swler.catalog.view import aggregate_on_air, serialize_station, station_matches
 
 router = APIRouter()
 
@@ -41,34 +41,11 @@ def list_stations(
             if hidden == "only" and not station.hidden:
                 continue
             data = serialize_station(conn, station, now, include_hidden=include_hidden)
-            tags = cast("list[str]", data["tags"])
             channels = cast("list[dict[str, object]]", data["channels"])
-            if tag is not None and tag not in tags:
-                continue
-            if needle and not _matches(data, tags, channels, needle):
+            if not station_matches(data, q=needle, tag=tag):
                 continue
             if on_air != "any" and aggregate_on_air(channels) != on_air:
                 continue
             result.append(data)
     # on_air is time-dependent: responses must never be cached.
     return JSONResponse({"stations": result}, headers={"Cache-Control": "no-store"})
-
-
-def _matches(
-    station: dict[str, object],
-    tags: list[str],
-    channels: list[dict[str, object]],
-    needle: str,
-) -> bool:
-    haystack: list[str] = [
-        str(station["name"]),
-        str(station["country"] or ""),
-        str(station["notes"]),
-        *tags,
-    ]
-    for channel in channels:
-        haystack.append(str(channel["label"] or ""))
-        hz = int(cast("int", channel["frequency_hz"]))
-        haystack.append(f"{hz / 1e6:.3f}")  # formatted MHz
-        haystack.append(str(hz))  # raw decimal Hz
-    return any(needle in field.casefold() for field in haystack)
