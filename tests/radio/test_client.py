@@ -30,6 +30,56 @@ async def test_round_trips(fake):
     assert fake.received == ["+M AM 6000", "+F 9930000", "+f", "+m"]
 
 
+async def test_receive_control_round_trips_and_hamlib_mappings(fake):
+    client = _client(fake)
+    await client.connect()
+    await client.set_rf_gain(0.5)
+    await client.set_squelch(0.25)
+    await client.set_agc("fast")
+    await client.set_agc("medium")
+    await client.set_agc("slow")
+    await client.set_preamp("p2")
+    await client.set_attenuator_db(20)
+    await client.set_noise_reduction(True)
+    await client.set_noise_blanker(True)
+    await client.set_auto_notch(True)
+    assert await client.get_rf_gain() == 0.5
+    assert await client.get_squelch() == 0.25
+    assert await client.get_agc() == "slow"
+    assert await client.get_preamp() == "p2"
+    assert await client.get_attenuator_db() == 20
+    assert await client.get_noise_reduction() is True
+    assert await client.get_noise_blanker() is True
+    assert await client.get_auto_notch() is True
+    assert await client.get_strength_db() == fake.strength_db
+    assert await client.get_overflow() is False
+    assert "+L AGC 2" in fake.received  # IC-7300 capability mapping: FAST
+    assert "+L AGC 5" in fake.received  # MEDIUM
+    assert "+L AGC 3" in fake.received  # SLOW
+    fake.assert_only_allowlisted_commands()
+    await client.close()
+
+
+@pytest.mark.parametrize(
+    ("mode", "passband"),
+    [
+        ("AM", 3000),
+        ("AM", 9000),
+        ("USB", 1800),
+        ("LSB", 3000),
+        ("CW", 250),
+        ("CW", 1200),
+    ],
+)
+async def test_filter_presets_are_allowlisted(fake, mode, passband):
+    client = _client(fake)
+    await client.connect()
+    await client.set_mode(mode, passband)
+    assert await client.get_mode() == (mode, passband)
+    fake.assert_only_allowlisted_commands()
+    await client.close()
+
+
 async def test_rprt_error_maps_to_report_error(fake):
     fake.behaviors["f"] = "rprt_error"
     fake.rprt_code = -9
@@ -76,7 +126,13 @@ async def test_unknown_command_rejected_before_write(fake):
     client = _client(fake)
     await client.connect()
     with pytest.raises(ValueError, match="allowlist"):
-        await client._request("t", (), ())  # get_ptt char — must never encode
+        await client._request("t", ())  # get_ptt char — must never encode
+    with pytest.raises(ValueError, match="allowlist"):
+        await client._request("L", ("RFPOWER", "0.5"))
+    with pytest.raises(ValueError, match="allowlist"):
+        await client._request("U", ("SEND_MORSE", "1"))
+    with pytest.raises(ValueError, match="allowlist"):
+        await client._request("U", ("OVF_STATUS", "1"))  # read-only token
     assert fake.received == []
     await client.close()
 
@@ -90,8 +146,29 @@ async def test_client_side_validation_sends_nothing(fake):
         await client.set_mode("FM", 6000)  # unsupported mode
     with pytest.raises(ValueError):
         await client.set_mode("AM", 2400)  # non-approved passband
+    with pytest.raises(ValueError):
+        await client.set_rf_gain(1)  # strict float, not int
+    with pytest.raises(ValueError):
+        await client.set_squelch(1.1)
+    with pytest.raises(ValueError):
+        await client.set_agc("auto")
+    with pytest.raises(ValueError):
+        await client.set_preamp("p3")
+    with pytest.raises(ValueError):
+        await client.set_attenuator_db(10)
+    with pytest.raises(ValueError):
+        await client.set_noise_reduction(1)
     assert fake.received == []
     await client.close()
+
+
+async def test_invalid_function_readback_is_protocol_error(fake):
+    client = _client(fake)
+    await client.connect()
+    fake.overflow = 2
+    with pytest.raises(RigProtocolError, match="must be 0 or 1"):
+        await client.get_overflow()
+    assert client.connected is False
 
 
 async def test_non_ascii_reply_raises_protocol_error(fake):

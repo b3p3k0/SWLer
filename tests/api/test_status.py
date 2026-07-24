@@ -41,8 +41,22 @@ def test_envelope_shape_is_stable(app_client):
         "frequency_hz",
         "mode",
         "passband_hz",
+        "rf_gain",
+        "squelch",
+        "agc",
+        "preamp",
+        "attenuator_db",
+        "noise_reduction",
+        "noise_blanker",
+        "auto_notch",
+        "signal",
         "updated_at",
         "error",
+    }
+    assert set(body["radio"]["signal"]) == {
+        "strength_db",
+        "label",
+        "overflow",
     }
     assert body["last_refresh"] is None
 
@@ -52,6 +66,20 @@ def test_radio_section_reflects_rig(app_client, fake_rig):
     body = _wait_for_radio(client)
     assert body["radio"]["frequency_hz"] == fake_rig.freq
     assert body["radio"]["mode"] == fake_rig.mode
+    assert body["radio"]["passband_hz"] == fake_rig.passband
+    assert body["radio"]["rf_gain"] == fake_rig.rf_gain
+    assert body["radio"]["squelch"] == fake_rig.squelch
+    assert body["radio"]["agc"] == "medium"
+    assert body["radio"]["preamp"] == "off"
+    assert body["radio"]["attenuator_db"] == fake_rig.attenuator_db
+    assert body["radio"]["noise_reduction"] is False
+    assert body["radio"]["noise_blanker"] is False
+    assert body["radio"]["auto_notch"] is False
+    assert body["radio"]["signal"] == {
+        "strength_db": fake_rig.strength_db,
+        "label": "S5",
+        "overflow": fake_rig.overflow,
+    }
 
 
 def test_catalog_counts_visible_only(app_client):

@@ -7,12 +7,13 @@ Tailscale network.
 The current build serves a compact responsive Listen and Stations interface,
 groups each station's frequencies together, creates the station-catalog
 database (stations, channels, schedules, tags) on first run and seeds it with a
-curated 47-channel starter set, and refreshes EiBi-sourced records on demand
+curated 201-channel set, and refreshes EiBi-sourced records on demand
 from Settings (never automatically). It controls the radio **receive-only**
 through an external `rigctld` (live status, server-sent events, tuning) and
-streams the radio's **receive audio** as near-live MP3 over HTTP. The only radio
-operations that exist are get/set receive frequency and mode/passband; there is
-no transmit path of any kind, and nothing is ever recorded.
+streams the radio's **receive audio** as near-live MP3 over HTTP. Radio control
+is limited to tuning, receive filters, RF gain, squelch, AGC, preamp,
+attenuator, and receive-side noise processing. There is no transmit path of
+any kind, and nothing is ever recorded.
 
 ## License
 
@@ -153,13 +154,17 @@ rigctld -m 3073 \
 
 The API (same host/port as the web app):
 
-- `GET /api/status` — radio state plus catalog counts and the last refresh.
-- `GET /api/events` — server-sent events (`status`, `tuning`, `audio`) with
-  heartbeats.
+- `GET /api/status` — radio/receiver state, signal strength, catalog counts,
+  and the last refresh.
+- `GET /api/events` — server-sent events (`status`, `tuning`, `receiver`,
+  `meter`, `audio`, `catalog`) with heartbeats.
 - `POST /api/tune` — JSON `{"frequency_hz": 9930000, "mode": "AM"}`; modes
   AM/USB/LSB/CW within 0.100–30.000 MHz; the response reports the read-back
   from the rig and whether it matched. If rigctld is down the app keeps running
   and reports `connected: false`, reconnecting automatically.
+- `PATCH /api/receiver` — change exactly one receive-only control. The web
+  interface uses this for filter width, RF gain, squelch, AGC, preamp,
+  attenuator, NR, NB, and automatic notch.
 - `GET /api/audio/stream` — the radio's receive audio as 24 kHz mono MP3
   (48 kbps), playable in a browser or `mpv`. Requires the system `ffmpeg`
   (with `libmp3lame`/`libpulse`) and `audio_source` set to the IC-7300 capture
@@ -186,12 +191,19 @@ strip stay pinned at the top across Listen, Stations, and Settings. Tap
 plays or `Buffering…` if playback stalls. While audio is requested the control
 uses a Stop square; Stop closes the stream and returns to `Audio ready`.
 
-The Listen tab groups every currently-on-air frequency beneath one station
-heading, with the channel label shown as **Site / service**, one-tap Tune,
-search and category filters, and manual AM/USB/LSB/CW tuning. Desktop uses a
-compact frequency table and top navigation; phones use stacked station groups
-and a bottom Listen/Stations/Settings bar. Everything updates live; tuning from
-any device is reflected on all of them.
+The Listen tab separates **On air now**, **Up next** (seven-day UTC lookahead),
+and unscheduled **Watch frequencies**. Each section groups frequencies under
+one station heading, with the channel label shown as **Site / service**,
+one-tap Tune, search and category filters, manual AM/USB/LSB/CW tuning, and
+±1/±5 kHz steps. Desktop uses compact tables and top navigation; phones use
+stacked groups and a bottom Listen/Stations/Settings bar. Everything updates
+live; tuning from any device briefly reports `Tuning…` on every connected
+browser and then returns to the actual audio state.
+
+The sticky receiver strip shows an approximate S-meter and OVF warning, filter
+width, and RF gain. Open **Receiver** for squelch, AGC, preamp, attenuator, NR,
+NB, and automatic notch. Filter preference is saved per mode in this browser;
+the other controls always show the radio's shared, actual state.
 
 The Stations tab is a station workspace: choose one station, then manage its
 metadata and complete frequency table. Add a station with one or more channels
@@ -203,13 +215,23 @@ catalog source can be hidden but not deleted, and editing their identity,
 frequency, or mode detaches them so a future source refresh won't overwrite
 your changes.
 
-On first run the catalog is seeded with a curated 47-channel starter set
-(shortwave broadcasters, time signals, HF aviation and utilities, numbers, and
-a pirate watch). The Settings tab has a **Refresh EiBi schedules** button that
+Notes display absolute HTTP(S) links as safe external links. Seeded broadcaster
+records link to official sites; utilities, numbers, and pirate watches link to
+their reference sources. Existing user notes are never replaced by a catalog
+content upgrade.
+
+On first run the catalog is seeded with 31 stations and 201 analog channels:
+shortwave broadcasters, time signals, HF aviation and utilities, active/likely
+numbers stations, HM01 return-watch frequencies, and North American/European
+pirate watches. A saved watch frequency is not an activity or reception claim.
+The Settings tab has a **Refresh EiBi schedules** button that
 fetches the current EiBi season file on demand and updates the source-backed
 records — it never runs automatically and never overwrites your custom
 stations, notes, tags, hidden flags, or detached records. Set `seed_catalog =
 false` in the config to disable first-run seeding.
+
+Settings also offers Logbook, Blue Dial, and Archive themes, each with System,
+Light, and Dark appearance. Those preferences are stored only in the browser.
 
 ## Troubleshooting
 
@@ -225,6 +247,8 @@ spelled out. Service logs: `journalctl --user -u swler.service` and
 - The EiBi refresh uses plain HTTP (the host's TLS certificate is expired);
   it is manual-only and any failure changes nothing.
 - One shared receiver: the latest tune wins across all devices.
+- The S-meter label is an approximate Hamlib conversion, not calibrated test
+  equipment.
 - rigctld restarts every 10 s while the radio is unplugged or powered off —
   intended retry behavior, not a fault.
 - Services start at boot only after `loginctl enable-linger` (printed by the

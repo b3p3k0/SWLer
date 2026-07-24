@@ -47,6 +47,36 @@ function stationMeta(station) {
   return [station.country, ...station.tags].filter(Boolean).join(" · ");
 }
 
+function appendLinkedNotes(container, notes) {
+  container.append(document.createTextNode("Notes: "));
+  const pattern = /https?:\/\/[^\s]+/g;
+  let offset = 0;
+  for (const match of notes.matchAll(pattern)) {
+    container.append(document.createTextNode(notes.slice(offset, match.index)));
+    let candidate = match[0];
+    let suffix = "";
+    while (/[),.;]$/.test(candidate)) {
+      suffix = candidate.at(-1) + suffix;
+      candidate = candidate.slice(0, -1);
+    }
+    try {
+      const url = new URL(candidate);
+      if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error();
+      const link = document.createElement("a");
+      link.href = url.href;
+      link.textContent = candidate;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      container.append(link);
+    } catch {
+      container.append(document.createTextNode(candidate));
+    }
+    container.append(document.createTextNode(suffix));
+    offset = match.index + match[0].length;
+  }
+  container.append(document.createTextNode(notes.slice(offset)));
+}
+
 function sortedChannels(station) {
   return [...station.channels].sort(
     (a, b) => a.frequency_hz - b.frequency_hz || a.mode.localeCompare(b.mode),
@@ -185,7 +215,9 @@ function buildDetail(station, mobile = false) {
   head.append(title, buildActions(station));
   detail.append(head);
   if (station.notes) {
-    detail.append(el("p", "detail-notes", `Notes: ${station.notes}`));
+    const notes = el("p", "detail-notes");
+    appendLinkedNotes(notes, station.notes);
+    detail.append(notes);
   }
   detail.append(buildChannelTable(station));
   return detail;

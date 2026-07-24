@@ -4,6 +4,37 @@ These PNGs are visual references and layout contracts, not pixel-perfect
 specifications. Implementation follows their hierarchy and density while using
 semantic HTML, accessible controls, and live catalog data.
 
+## v1.3 catalog scanning
+
+- `v1.3-scan-set-builder.png` — server-shared Scan Set workspace with explicit
+  channel membership, station expansion, queue ordering, 15–60 second dwell,
+  and loop-by-default behavior.
+- `v1.3-scan-paused-responsive.png` — desktop/mobile reference for holding on
+  an interesting channel, resuming the same queue position, stopping without
+  stopping audio, and the no-listener automatic-pause message.
+
+Both were generated with the built-in image-generation tool as `ui-mockup`
+references, followed by targeted edits to remove an invented navigation tab,
+enforce the 15-second minimum dwell, and keep the audio Stop control distinct
+from scan Pause/Resume. Prompt direction: extend the flat Logbook interface
+with a catalog-channel audition queue; preserve dense typography, hairline
+rules, small corners, three-item navigation, and the receive-only boundary;
+exclude band sweeping, gradients, glow, cards, knobs, waterfall, recording,
+and transmit controls. Station/frequency content remains illustrative.
+
+## v1.2 themes and receiver strip
+
+- `v1.2-theme-reference.png` — six-panel palette/layout reference covering
+  Logbook, Blue Dial, and Archive in dark and light appearances.
+
+The board was generated with the built-in image-generation tool as a
+`ui-mockup`. Prompt direction: render the same flat, information-dense SWLer
+interface fragment in six labeled panels, including pinned playback, a thin
+signal indicator, frequency rows, and compact receiver controls; use no
+gradients, glow, shadows, pills, knobs, waterfall, or radio-output controls.
+The implemented colors are deterministic CSS tokens and independently checked
+for WCAG AA contrast; colors and station data in the PNG are illustrative.
+
 ## v1.1 broadcast-logbook direction
 
 - `v1.1-desktop-listen.png` — flat desktop Listen view with pinned application

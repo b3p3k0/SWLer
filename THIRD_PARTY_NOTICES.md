@@ -97,7 +97,7 @@ the project's GPL-3.0-only license covers the loader, not the data.
 ### EiBi shortwave schedules — `seed_eibi.json`
 
 - Source: <http://www.eibispace.de/> (season file
-  <http://www.eibispace.de/dx/sked-a26.csv>), verified 2026-07-22.
+  <http://www.eibispace.de/dx/sked-a26.csv>), verified 2026-07-23.
 - Terms: the lists are free of cost, and anyone may download, use, copy, or
   distribute them, including within third-party software (EiBi README §A).
   Provided with no warranty as to accuracy. This permits bundling and the
@@ -106,13 +106,37 @@ the project's GPL-3.0-only license covers the loader, not the data.
   host's TLS certificate is expired, so the fetch is capped (20 s, 10 MiB),
   rejects redirects, and parses strictly.
 
-### Priyom.org numbers-station identification — `seed_priyom.json` (optional)
+### HF Underground frequency references — `seed_hfu.json`
 
-- Source: <https://priyom.org/number-stations/morse/m12> and
-  <https://priyom.org/number-stations/morse/m12/monday-thursday-2000z-2300z>,
-  verified 2026-07-22. Only station identity and watch frequencies are
-  included; **no Priyom schedule data is bundled** (the activity page was under
-  investigation, last known 2026-01-12).
+- Sources: [pirate-frequency list](https://www.hfunderground.com/wiki/index.php/List_of_Pirate_Radio_Frequencies)
+  and [activity guide](https://www.hfunderground.com/wiki/index.php/Where_Can_I_Find_Pirate_Activity),
+  verified 2026-07-23.
+- Frequency facts are attributed to HF Underground. SWLer's selection,
+  band-level grouping, labels, and JSON structure are original project work
+  under GPL-3.0-only.
+- These are unscheduled watch targets, not claims that a station is active,
+  legal, or receivable. Each frequency has separate AM and USB rows so the
+  listener can try either common analog mode.
+
+### Priyom.org numbers-station data — `seed_priyom.json` (optional)
+
+- Sources: Priyom station/reference pages for
+  [E07](https://priyom.org/number-stations/english/e07),
+  [M01](https://priyom.org/number-stations/morse/m01),
+  [M12](https://priyom.org/number-stations/morse/m12),
+  [M12 fixed-frequency network](https://priyom.org/number-stations/morse/m12/fixed-frequency-network),
+  [M14](https://priyom.org/number-stations/morse/m14),
+  [V07](https://priyom.org/number-stations/other/v07),
+  [V13](https://priyom.org/number-stations/other/v13),
+  [V21](https://priyom.org/number-stations/other/v21),
+  [V32](https://priyom.org/number-stations/other/v32), and
+  [HM01](https://priyom.org/number-stations/digital/hm01), verified
+  2026-07-23.
+- Supported analog station identity/frequency data is bundled. Current
+  fixed/monthly schedules are included only where the source supports a
+  concrete claim; uncertain families remain unscheduled watch rows. HM01 is
+  explicitly marked inactive since August 2024 and carries no obsolete
+  schedule or digital payload.
 - License: **CC BY-NC-SA 4.0** — this is *not* the project's GPL-3.0-only
   license. The file is independently licensed data distributed *alongside* the
   GPL program as an aggregate (no code linkage), so the program's license is
@@ -126,11 +150,6 @@ the project's GPL-3.0-only license covers the loader, not the data.
   seeds the full GPL/EiBi/project catalog without it.
 - The manual refresh never touches Priyom data; it only updates EiBi-sourced
   records.
-
-### Project seed data — `seed_project.json`
-
-Original curated entries (a pirate-watch station). GPL-3.0-only, like the rest
-of the project's own assets.
 
 ### Excluded / deviations
 

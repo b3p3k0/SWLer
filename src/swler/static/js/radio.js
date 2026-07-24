@@ -2,7 +2,8 @@
 // The SSE "status" frames are authoritative: the player always renders from the
 // store, so tunes from any device reconcile everywhere.
 
-import { store, subscribe } from "./state.js";
+import { passbandForMode } from "./receiver.js";
+import { store, subscribe, update } from "./state.js";
 
 export function formatMHz(hz) {
   return `${(hz / 1e6).toFixed(3)} MHz`;
@@ -66,11 +67,22 @@ const tuneStatus = () => document.getElementById("tune-status");
 // Per-trigger request tokens: repeated clicks on the SAME button must not let
 // an older request's cleanup remove aria-busy while a newer one is in flight.
 const pendingTokens = new WeakMap();
+let latestLocalTune = 0;
 
 export async function tune(frequencyHz, mode, trigger) {
+  const requestToken = ++latestLocalTune;
   const status = tuneStatus();
   status.className = "feedback";
   status.textContent = `Tuning ${formatMHz(frequencyHz)} ${mode}…`;
+  update({
+    tuning: {
+      generation: null,
+      status: "started",
+      frequency_hz: frequencyHz,
+      mode,
+      passband_hz: passbandForMode(mode),
+    },
+  });
   // Pending marker on the triggering button only. Buttons stay clickable:
   // the server's latest-accepted semantics make concurrent requests safe.
   let token;
@@ -83,13 +95,41 @@ export async function tune(frequencyHz, mode, trigger) {
     const response = await fetch("/api/tune", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ frequency_hz: frequencyHz, mode }),
+      body: JSON.stringify({
+        frequency_hz: frequencyHz,
+        mode,
+        passband_hz: passbandForMode(mode),
+      }),
     });
     const body = await response.json();
+    if (requestToken !== latestLocalTune) return;
     if (!response.ok) {
       status.className = "feedback err";
       status.textContent = `Tune failed: ${body.detail ?? response.status}`;
+      if (
+        store.tuning?.status === "started" &&
+        store.tuning.generation == null &&
+        store.tuning.frequency_hz === frequencyHz &&
+        store.tuning.mode === mode
+      ) {
+        update({ tuning: { ...store.tuning, status: "error" } });
+      }
       return;
+    }
+    if (
+      store.tuning?.status === "started" &&
+      store.tuning.frequency_hz === frequencyHz &&
+      store.tuning.mode === mode &&
+      (store.tuning.generation == null ||
+        store.tuning.generation === body.generation)
+    ) {
+      update({
+        tuning: {
+          ...store.tuning,
+          generation: body.generation,
+          status: body.status === "superseded" ? "superseded" : "completed",
+        },
+      });
     }
     if (body.status === "superseded") {
       status.className = "feedback";
@@ -104,13 +144,42 @@ export async function tune(frequencyHz, mode, trigger) {
         `(requested ${formatMHz(body.requested.frequency_hz)} ${body.requested.mode}).`;
     }
   } catch {
+    if (requestToken !== latestLocalTune) return;
     status.className = "feedback err";
     status.textContent = "Tune failed: request error.";
+    if (
+      store.tuning?.status === "started" &&
+      store.tuning.generation == null &&
+      store.tuning.frequency_hz === frequencyHz &&
+      store.tuning.mode === mode
+    ) {
+      update({ tuning: { ...store.tuning, status: "error" } });
+    }
   } finally {
     // Only the latest request for this trigger may clear the marker.
     if (trigger && pendingTokens.get(trigger) === token) {
       trigger.removeAttribute("aria-busy");
     }
+  }
+}
+
+function initNudges() {
+  for (const button of document.querySelectorAll(".nudge")) {
+    button.addEventListener("click", () => {
+      const radio = store.radio;
+      if (!radio || !radio.connected || radio.frequency_hz == null || !radio.mode) {
+        tuneStatus().className = "feedback err";
+        tuneStatus().textContent = "Connect the radio before stepping frequency.";
+        return;
+      }
+      const frequencyHz = radio.frequency_hz + Number(button.dataset.step);
+      if (frequencyHz < 100000 || frequencyHz > 30000000) {
+        tuneStatus().className = "feedback err";
+        tuneStatus().textContent = "Frequency must remain between 0.100 and 30.000 MHz.";
+        return;
+      }
+      tune(frequencyHz, radio.mode, button);
+    });
   }
 }
 
@@ -158,6 +227,7 @@ function startUtcClock() {
 
 export function initRadio() {
   initManualForm();
+  initNudges();
   startUtcClock();
   subscribe(renderHero);
 }

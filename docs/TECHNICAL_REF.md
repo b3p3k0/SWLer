@@ -121,19 +121,35 @@ Hamlib 4.6.5 (man page and a live dummy-backend check):
 | `+f` | `get_freq:` · `Frequency: <hz>` · `RPRT 0` |
 | `+M <mode> <pb>` | `set_mode: <mode> <pb>` · `RPRT 0` |
 | `+m` | `get_mode:` · `Mode: <mode>` · `Passband: <pb>` · `RPRT 0` |
+| `+L <level> <value>` | `set_level: <level> <value>` · `RPRT 0` |
+| `+l <level>` | `get_level: <level>` · `<value>` · `RPRT 0` |
+| `+U <function> <0|1>` | `set_func: <function> <0|1>` · `RPRT 0` |
+| `+u <function>` | `get_func: <function>` · `<0|1>` · `RPRT 0` |
 
 Failure replies end with a negative `RPRT` code (mapped to `RigReportError`;
-common codes: −1 invalid parameter, −5 rig comm timeout, −6 IO, −8 protocol,
-−9 rejected). The parser is strict: exact echo line
+common codes: −1 invalid parameter, −4 not implemented, −5 rig comm timeout,
+−6 IO, −8 protocol, −9 rejected, and −11 capability unavailable). The parser is strict: exact echo line
 (including set-command arguments, so a corrupted echo is rejected), exact
 `Key: value` labels, base-10 integers, strict ASCII decoding, at most 8 lines
 per reply, 1024-byte line limit; anything else raises `RigProtocolError`. Bounds: connect timeout 3 s, per-
 command reply timeout 2 s.
 
-**Only four commands exist.** The client's single send path checks a frozen
-allowlist (`F f M m`) before touching the socket; there is no raw or generic
-command method, and nothing transmit-related (PTT, split, power, keying) can be
-encoded.
+**Closed receive-only allowlist.** The client's single wire path accepts
+command characters `F f M m L l U u`, then checks the exact level/function
+token as well. Settable levels are `RF`, `SQL`, `AGC`, `PREAMP`, and `ATT`;
+read-only `STRENGTH` is also accepted. Settable functions are `NR`, `NB`, and
+`ANF`; read-only `OVF_STATUS` is also accepted. There is no raw command method.
+PTT, RF power, AF/mic gain, split, memory, keying, and every unknown token are
+unrepresentable.
+
+IC-7300 model-3073 mappings, verified against installed Hamlib 4.6.5
+capabilities and real read-back:
+
+- Filter presets: AM 3/6/9 kHz; USB/LSB 1.8/2.4/3.0 kHz; CW
+  250/500/1200 Hz.
+- AGC: Hamlib 2/5/3 = Fast/Medium/Slow.
+- Preamp: 0/1/2 = Off/P1/P2; attenuator 0/20 dB.
+- RF gain and squelch are normalized 0..1; the rig may quantize their read-back.
 
 **Discard on error.** Any failure of an in-flight request — timeout, EOF,
 oversize/malformed reply, RPRT error, or cancellation — closes and discards the
@@ -141,13 +157,20 @@ connection before the error propagates. A connection is never reused after a
 failed exchange; the service reconnects (the poller with exponential backoff
 1 s → 30 s cap).
 
-**Tuning.** One lock serializes complete tune sequences (validate → set
+**Tuning and receive controls.** One lock serializes complete tune sequences (validate → set
 mode/passband → set frequency → read back both). Latest-accepted semantics: at
 most one executing and one pending request; a newer request replaces the
 pending one, whose caller gets `superseded`. An executing sequence is never
-cancelled mid-flight. Read-back mismatches are reported (`verified: false`),
-not retried. The 1 Hz status poller shares the tune lock and skips its tick
-during a tune.
+cancelled mid-flight. Every accepted tune gets a monotonic generation and
+publishes started/terminal events. Read-back mismatches are reported
+(`verified: false`), not retried. Receiver writes set one field, read the whole
+receive state back, and publish the actual values. Core state polls at 1 Hz,
+signal/OVF at 2 Hz, and receive controls every 5 s; all share the same lock and
+skip while a tune or write is executing.
+
+The signal label uses Hamlib dB approximately: 0 dB = S9, negative values step
+six dB per S-unit (clamped S0..S8), and positive values display `S9+N dB`.
+This is an operating aid, not calibrated instrumentation.
 
 ### Audio
 
@@ -202,7 +225,9 @@ never the shape:
 ```json
 {
   "radio":        {"connected", "frequency_hz", "mode", "passband_hz",
-                   "updated_at", "error"},
+                   "rf_gain", "squelch", "agc", "preamp",
+                   "attenuator_db", "noise_reduction", "noise_blanker",
+                   "auto_notch", "signal", "updated_at", "error"},
   "audio":        {"state", "listeners", "max_listeners", "source",
                    "error", "started_at"},
   "catalog":      {"ready", "stations", "channels"},
@@ -220,9 +245,13 @@ prior `error`; `stopped`/`unconfigured` carry `started_at: null`.
 only when it and its parent station are unhidden). `last_refresh` is the most
 recent sync run; reading it never triggers a refresh.
 
+`radio.signal` contains nullable `strength_db`/`overflow` and the approximate
+human `label`. Unavailable receive controls are null rather than guessed.
+
 **`GET /api/events`** — server-sent events (`text/event-stream`). Named JSON
 events: `status` (radio state; also the initial frame on connect), `tuning`
-(`tuned` with requested/readback/verified, or `superseded`), `audio`
+(`started | completed | superseded | error` with generation and request),
+`receiver` (full receive-control read-back), `meter` (signal/OVF), `audio`
 (the audio state object, including listener-count changes), and `catalog`
 (published after a successful EiBi refresh). Heartbeat comment every 15 s. Slow subscribers
 drop their oldest queued events; disconnecting always unsubscribes.
@@ -238,7 +267,8 @@ Volume is client-local; the server never records.
 
 **`POST /api/tune`** — body `{"frequency_hz": int, "mode": "AM"|"USB"|"LSB"|
 "CW", "passband_hz"?: int}`. `passband_hz` may be omitted (approved per-mode
-default: AM 6000, USB/LSB 2400, CW 500) or must equal that value. Responses:
+default: AM 6000, USB/LSB 2400, CW 500) or one of that mode's three presets
+listed above. Responses add a monotonic `generation`:
 
 - `200 {"status": "tuned", "requested": …, "readback": …, "verified": bool}`
 - `200 {"status": "superseded"}` — replaced by a newer request (normal)
@@ -247,6 +277,15 @@ default: AM 6000, USB/LSB 2400, CW 500) or must equal that value. Responses:
 - `503` radio disconnected or shutting down · `502` rig error/protocol
   violation/timeout during the sequence
 
+**`PATCH /api/receiver`** — a strict JSON object containing exactly one field:
+`rf_gain`/`squelch` (numeric 0..1), `passband_hz`, `agc`
+(`fast|medium|slow`), `preamp` (`off|p1|p2`), `attenuator_db` (`0|20`),
+`noise_reduction`, `noise_blanker`, or `auto_notch`. The response is
+`{"changed": <field>, "receiver": <full read-back>}`. Shape/type/range or
+current-mode filter errors are 422; an unimplemented/unavailable rig
+capability is 409; disconnected is 503; other rig failures are 502. The same
+JSON/same-origin guard applies.
+
 **`GET /api/stations`** — read-only projection for the Listen view, evaluated
 against one request-consistent UTC instant; `Cache-Control: no-store` because
 `on_air` is time-dependent. Visible stations/channels/schedules only:
@@ -254,6 +293,7 @@ against one request-consistent UTC instant; `Cache-Control: no-store` because
 ```json
 {"stations": [{"id", "name", "country", "tags": [...],
   "channels": [{"id", "frequency_hz", "mode", "label", "on_air",
+                 "schedule_state", "next_on_air_at",
                  "schedules": [{"days_mask", "start_min", "end_min",
                                  "valid_from", "valid_to"}]}]}]}
 ```
@@ -264,6 +304,12 @@ unknown, never implied on-air). The object also carries `source`, `detached`,
 `hidden`, `notes`, `user_tags`/`source_tags` (so the UI shows locked source tags
 apart from editable user tags), and per-child `hidden`/`user_added`. These are
 additive: the Card 4 Listen client reads only the original subset.
+
+`schedule_state` is `on_air`, `up_next`, `watch`, or `inactive`.
+`next_on_air_at` is the earliest UTC ISO start within an inclusive seven-day
+horizon for `up_next`, otherwise null. Cross-midnight entries remain anchored
+to the weekday and validity date on which they start. An expired schedule is
+inactive, not silently converted into an unscheduled watch.
 
 Server-side filters (all validated; bad values → 422): `q` (casefold substring
 over name, country, notes, tag names, channel labels, formatted MHz, and raw
@@ -341,16 +387,24 @@ Either way, merged user-owned data remains outside later source updates.
 
 ## Seed catalog & EiBi refresh
 
-**Seeding.** On first start (unless `seed_catalog = false`) `catalog/seed.py`
-loads three JSON resources from `swler/data/` via `importlib.resources` and
-inserts a curated 47-channel starter catalog. Each row is keyed
+**Bundled content.** On first start (unless `seed_catalog = false`)
+`catalog/seed.py` loads three JSON resources from `swler/data/` via
+`importlib.resources` and inserts 31 stations / 201 analog channels. Each row is keyed
 (`stations.source_key` = a canonical project key; channel key `"{hz}:{mode}"`;
 schedule key `"{time}|{days}|{valid_from}|{valid_to}"`), so seeding is
-idempotent: an already- or partially-seeded database converges without
-duplicates, guarded by an `app_meta['seed_version']` marker. `seed_eibi.json`
-(EiBi, free-use) and `seed_project.json` (project, GPL) are required;
-`seed_priyom.json` (CC BY-NC-SA 4.0) is optional and the loader tolerates its
-absence. No network is involved in seeding.
+idempotent. `app_meta['content_version'] = 2` upgrades existing databases
+without a schema migration: missing source-keyed content is added and only
+exactly blank notes are backfilled. Nonblank notes, custom records, user tags,
+hidden state, edited identity/children, and detached station subtrees remain
+untouched. All three resources and the marker update share one transaction.
+
+`seed_eibi.json` (EiBi free-use) and `seed_hfu.json` (HF Underground facts in a
+project-curated structure) are required. `seed_priyom.json` (CC BY-NC-SA 4.0)
+is optional and the loader tolerates its absence. The catalog includes current
+EiBi E06/E11/S06/S11a rows; active/likely Priyom E07/M01/M12/M14/V07/V13/V21/
+V32 rows; all 16 HM01 frequencies explicitly marked as an inactive return
+watch; and North American/European pirate watch groups. Uncertain rows have no
+schedule, so they appear only under Watch frequencies. No network is involved.
 
 **Refresh** (`POST /api/sources/eibi/refresh`, `catalog/eibi.py`). Same-origin
 JSON guard, and the body must be **syntactically valid JSON that is exactly
@@ -436,13 +490,23 @@ least 44 px.
 
 The client is vanilla ES modules with a small store fed by `/api/status`,
 `/api/stations`, and the SSE stream — SSE `status` frames are authoritative
-across devices. The Listen view shows only channels with `on_air: true` under
-"On air now", groups them by alphabetically sorted station, and sorts each
-station's channels by ascending frequency. Search covers station, country,
+across devices. The Listen view has On air now, Up next, and Watch frequencies.
+On air is open; the latter two are disclosures that open for matching search
+results. Each groups alphabetically sorted stations and ascending frequencies.
+Search covers station, country,
 tags, channel label (shown as **Site / service**), formatted frequency, and raw
-Hz; category filters apply to the station. The actual tuned frequency/mode row
-is highlighted without a card, glow, or meter. Manual tuning stays compact:
-open on desktop and collapsed on mobile.
+Hz; category filters apply to the station. Each channel appears in one section.
+The actual tuned frequency/mode row is highlighted without a card or glow.
+Manual tuning stays compact, open on desktop and collapsed on mobile, with
+±1/±5 kHz receive steps.
+
+The sticky receive strip contains a thin signal/OVF indicator, the current
+mode's Narrow/Normal/Wide filter, RF gain, and a Receiver disclosure for
+squelch, AGC, preamp, attenuator, NR, NB, and ANF. Slider writes debounce for
+150 ms and stale responses cannot overwrite newer state. Filter names persist
+per mode in browser storage; all other displayed values are radio read-back.
+`Tuning…` temporarily overrides the audio text without restarting the stream;
+generation ordering prevents an older completion from clearing a newer tune.
 
 Audio playback is owned by the explicit Listen tap (user gesture). The action
 immediately changes from Play/Listen to a Stop square and
@@ -462,8 +526,16 @@ irreversible confirmation, completion counts, and a catalog refresh after
 success.
 
 Dynamic text is rendered exclusively via `textContent`/`<template>` cloning
-(no HTML injection); no external assets are referenced. Tune feedback covers
+(no HTML injection). Station notes recognize only absolute HTTP(S) URLs and
+construct external anchors with `noopener noreferrer`; arbitrary HTML and
+Markdown remain literal text. Tune feedback covers
 pending, verified, read-back mismatch, superseded, and 422/502/503 errors.
+
+Three token-only themes share the same layout: Logbook, Blue Dial, and Archive.
+Each supports System/Light/Dark appearance. `swler.theme` and
+`swler.appearance`, plus `swler.filter.<MODE>`, are local browser preferences.
+An inline head bootstrap applies theme tokens before first paint; a storage
+listener synchronizes open tabs. Every palette is contrast-tested at WCAG AA.
 
 **Same-origin guard** (mutations only): `Content-Type` must be
 `application/json` (parameters like `charset` accepted). `Host` must be a bare,
@@ -534,11 +606,12 @@ migration rolls back with no schema, data, `schema_migrations`, or
 
 ## Safety
 
-- Receive only. The rigctld client can encode exactly four commands (get/set
-  frequency, get/set mode+passband); the allowlist is enforced in the client's
-  single send path and proven by tests, so no transmit-related command (PTT,
-  split, power, keying) can ever reach the radio. `rigctld` itself runs with
-  PTT NONE — belt and suspenders.
+- Receive only. The rigctld client can encode only the typed frequency,
+  mode/passband, receive-level, receive-function, signal-strength, and overflow
+  operations enumerated above. Command characters and exact level/function
+  tokens are enforced in the client's single send path and proven by tests, so
+  no transmit-related command (PTT, split, power, keying) can ever reach the
+  radio. `rigctld` itself runs with PTT NONE — belt and suspenders.
 - No authentication, no CORS, no built-in HTTPS. The server binds `0.0.0.0` by
   default and trusts the network. Run it on a LAN you control or over Tailscale.
 - Config values are validated before use.

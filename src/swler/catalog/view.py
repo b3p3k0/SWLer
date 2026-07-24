@@ -16,7 +16,7 @@ from swler.catalog.repositories import (
     ScheduleRepository,
     TagRepository,
 )
-from swler.catalog.schedule import is_active
+from swler.catalog.schedule import is_active, next_occurrence
 
 
 def serialize_station(
@@ -68,9 +68,14 @@ def _channel_dict(
     channel: Channel, schedules: list[Schedule], now: datetime
 ) -> dict[str, object]:
     visible = [schedule for schedule in schedules if not schedule.hidden]
-    on_air: bool | None = (
-        any(is_active(schedule, now) for schedule in visible) if visible else None
-    )
+    schedule_state, next_on_air_at = _channel_schedule_state(visible, now)
+    on_air: bool | None
+    if schedule_state == "on_air":
+        on_air = True
+    elif schedule_state == "watch":
+        on_air = None
+    else:
+        on_air = False
     return {
         "id": channel.id,
         "frequency_hz": channel.frequency_hz,
@@ -79,8 +84,30 @@ def _channel_dict(
         "hidden": channel.hidden,
         "user_added": channel.source_key is None,
         "on_air": on_air,
+        "schedule_state": schedule_state,
+        "next_on_air_at": next_on_air_at,
         "schedules": [_schedule_dict(schedule) for schedule in schedules],
     }
+
+
+def _channel_schedule_state(
+    schedules: list[Schedule], now: datetime
+) -> tuple[str, str | None]:
+    """Return state and earliest upcoming UTC start for visible schedules."""
+    if not schedules:
+        return "watch", None
+    if any(is_active(schedule, now) for schedule in schedules):
+        return "on_air", None
+
+    upcoming = [
+        occurrence
+        for schedule in schedules
+        if (occurrence := next_occurrence(schedule, now)) is not None
+    ]
+    if not upcoming:
+        return "inactive", None
+    earliest = min(upcoming)
+    return "up_next", earliest.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _schedule_dict(schedule: Schedule) -> dict[str, object]:

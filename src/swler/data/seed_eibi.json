@@ -3,7 +3,7 @@
     "source": "EiBi shortwave schedules (Eike Bierwirth), season A26",
     "source_url": "http://www.eibispace.de/dx/sked-a26.csv",
     "license": "Free of cost; any person is absolutely free to download, use, copy, or distribute these files or to use them within third-party software (EiBi README section A). No warranty.",
-    "verified": "2026-07-22",
+    "verified": "2026-07-23",
     "season": "A26",
     "season_from": "2026-03-29",
     "season_to": "2026-10-24",
@@ -25,11 +25,13 @@
     "wwcr": {"name": "WWCR Nashville", "aliases": ["WWCR 2 Nashville, TN", "WWCR 3 Nashville, TN", "WWCR 4 Nashville, TN"], "langs": ["E"], "targets": ["NAm"], "default_mode": "AM", "max_channels": 5, "preferred_khz": [4840, 5935, 12160, 13845]},
     "winb": {"name": "WINB", "aliases": ["WINB"], "langs": ["E"], "targets": ["NAm"], "default_mode": "AM", "max_channels": 2, "preferred_khz": [9265]},
     "wtww": {"name": "WTWW Lebanon TN", "aliases": ["WTWW Lebanon, TN"], "langs": ["E"], "targets": ["NAm"], "default_mode": "AM", "max_channels": 4, "preferred_khz": [5920, 9475, 9930]},
-    "e11": {"name": "E11 voice numbers", "aliases": ["E11 Polish Spy Numbers"], "langs": ["E"], "targets": null, "default_mode": "USB", "max_channels": 2, "preferred_khz": [4783, 5082]},
-    "e06": {"name": "E06 voice numbers", "aliases": ["E06 Russian Spy Numbers"], "langs": ["E"], "targets": ["RUS"], "default_mode": "USB", "max_channels": 1, "preferred_khz": [11632]}
+    "e11": {"name": "E11 voice numbers", "aliases": ["E11 Polish Spy Numbers"], "langs": ["E"], "targets": null, "default_mode": "USB", "max_channels": 64, "preferred_khz": [4783, 5082, 5231, 5409, 5737, 7377, 7600, 8680, 9150, 9610]},
+    "e06": {"name": "E06 voice numbers", "aliases": ["E06 Russian Spy Numbers"], "langs": ["E"], "targets": ["RUS"], "default_mode": "USB", "max_channels": 64, "preferred_khz": [11632, 12189, 13825, 13827, 14845, 15615]},
+    "s06": {"name": "S06 Russian voice numbers", "aliases": ["S06 Russian Spy Numbers"], "langs": ["R"], "targets": null, "default_mode": "USB", "max_channels": 64, "preferred_khz": [9322, 11616]},
+    "s11a": {"name": "S11a Polish voice numbers", "aliases": ["S11a Polish Spy Numbers"], "langs": ["R"], "targets": null, "default_mode": "USB", "max_channels": 64, "preferred_khz": [5149, 6814, 9339, 9448, 9968, 12457, 20905]}
   },
   "stations": [
-    {"key": "wwv", "name": "WWV Colorado", "country": "United States", "tags": ["Time signals"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "wwv", "name": "WWV Colorado", "country": "United States", "tags": ["Time signals"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official station information: https://www.nist.gov/time-and-frequency-services/nist-radio-stations/wwv", "channels": [
       {"hz": 2500000, "mode": "AM", "label": "Time/frequency standard", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]},
       {"hz": 5000000, "mode": "AM", "label": "Time/frequency standard", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]},
       {"hz": 10000000, "mode": "AM", "label": "Time/frequency standard", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]},
@@ -37,23 +39,23 @@
       {"hz": 20000000, "mode": "AM", "label": "Time/frequency standard", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]},
       {"hz": 25000000, "mode": "AM", "label": "Time/frequency standard", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]}
     ]},
-    {"key": "shannon-volmet", "name": "Shannon Volmet", "country": "Ireland", "tags": ["Aviation"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "shannon-volmet", "name": "Shannon Volmet", "country": "Ireland", "tags": ["Aviation"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official AirNav Ireland VOLMET listing: https://www.airnav.ie/AIRAC_MAY_2026/2026-05-14-AIRAC/html/eAIP/EI-GEN-3.5-en-IE.html", "channels": [
       {"hz": 3413000, "mode": "USB", "label": "Aviation weather (VOLMET)", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]},
       {"hz": 5505000, "mode": "USB", "label": "Aviation weather (VOLMET)", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]},
       {"hz": 8957000, "mode": "USB", "label": "Aviation weather (VOLMET)", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]},
       {"hz": 13264000, "mode": "USB", "label": "Aviation weather (VOLMET)", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]}
     ]},
-    {"key": "new-york-radio", "name": "New York Radio", "country": "United States", "tags": ["Aviation"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "new-york-radio", "name": "New York Radio", "country": "United States", "tags": ["Aviation"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Operator information: https://www.collinsaerospace.com/what-we-do/industries/commercial-aviation/connected-cockpit/arinc-globalink", "channels": [
       {"hz": 6628000, "mode": "USB", "label": "NAT-A oceanic ATC", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]}
     ]},
-    {"key": "gander-radio", "name": "Gander Radio", "country": "Canada", "tags": ["Aviation"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "gander-radio", "name": "Gander Radio", "country": "Canada", "tags": ["Aviation"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official NAV CANADA service information: https://www.navcanada.ca/en/flight-planning/service-notices/2025-06-12-gander.aspx", "channels": [
       {"hz": 8906000, "mode": "USB", "label": "NAT oceanic ATC", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]}
     ]},
-    {"key": "hfgcs", "name": "US Air Force HFGCS", "country": "United States", "tags": ["Utilities"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "hfgcs", "name": "US Air Force HFGCS", "country": "United States", "tags": ["Utilities"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official USAF background: https://www.af.mil/News/Features/Display/Article/143089/rural-communications-site-has-global-mission/", "channels": [
       {"hz": 8992000, "mode": "USB", "label": "HFGCS / EAM broadcasts", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]},
       {"hz": 11175000, "mode": "USB", "label": "HFGCS / EAM broadcasts", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]}
     ]},
-    {"key": "uscg-nmn", "name": "NMN USCG Chesapeake", "country": "United States", "tags": ["Utilities"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "uscg-nmn", "name": "NMN USCG Chesapeake", "country": "United States", "tags": ["Utilities"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official marine weather broadcast reference: https://www.weather.gov/marine/uscg_broadcasts", "channels": [
       {"hz": 4426000, "mode": "USB", "label": "Marine weather voice", "schedules": [
         {"time": "0330-0430", "days_token": "", "days_mask": 127, "start_min": 210, "end_min": 270, "valid_from": null, "valid_to": null},
         {"time": "0515-0615", "days_token": "", "days_mask": 127, "start_min": 315, "end_min": 375, "valid_from": null, "valid_to": null},
@@ -69,15 +71,15 @@
         {"time": "2315-0015", "days_token": "", "days_mask": 127, "start_min": 1395, "end_min": 15, "valid_from": null, "valid_to": null}
       ]}
     ]},
-    {"key": "rri", "name": "Radio Romania International", "country": "Romania", "tags": ["International"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "rri", "name": "Radio Romania International", "country": "Romania", "tags": ["International"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official site: https://www.rri.ro/en", "channels": [
       {"hz": 11620000, "mode": "AM", "label": "English to E. North America", "schedules": [{"time": "0000-0100", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 60, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}]},
       {"hz": 11900000, "mode": "AM", "label": "English to E. North America", "schedules": [{"time": "0000-0100", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 60, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}]}
     ]},
-    {"key": "vot", "name": "Voice of Turkey", "country": "Türkiye", "tags": ["International"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "vot", "name": "Voice of Turkey", "country": "Türkiye", "tags": ["International"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official site: https://www.trt.net.tr/english", "channels": [
       {"hz": 7275000, "mode": "AM", "label": "English to E. North America", "schedules": [{"time": "0300-0400", "days_token": "", "days_mask": 127, "start_min": 180, "end_min": 240, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}]},
       {"hz": 11785000, "mode": "AM", "label": "English to E. North America", "schedules": [{"time": "2200-2300", "days_token": "", "days_mask": 127, "start_min": 1320, "end_min": 1380, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}]}
     ]},
-    {"key": "ree", "name": "Radio Exterior de España", "country": "Spain", "tags": ["International"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "ree", "name": "Radio Exterior de España", "country": "Spain", "tags": ["International"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official site: https://www.rtve.es/radio/radio-exterior/", "channels": [
       {"hz": 15500000, "mode": "AM", "label": "Spanish service to NAm; English Wednesday", "schedules": [
         {"time": "0000-0200", "days_token": "Tu-Sa", "days_mask": 62, "start_min": 0, "end_min": 120, "valid_from": "2026-03-29", "valid_to": "2026-10-24"},
         {"time": "1400-2200", "days_token": "SaSu", "days_mask": 96, "start_min": 840, "end_min": 1320, "valid_from": "2026-03-29", "valid_to": "2026-10-24"},
@@ -97,20 +99,20 @@
         {"time": "2300-2400", "days_token": "Mo-Fr", "days_mask": 31, "start_min": 1380, "end_min": 1440, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}
       ]}
     ]},
-    {"key": "radio-marti", "name": "Radio Martí", "country": "United States", "tags": ["International"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "radio-marti", "name": "Radio Martí", "country": "United States", "tags": ["International"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official site: https://www.radiotelevisionmarti.com/", "channels": [
       {"hz": 6030000, "mode": "AM", "label": "Spanish to Cuba", "schedules": [{"time": "0100-0600", "days_token": "", "days_mask": 127, "start_min": 60, "end_min": 360, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}]},
       {"hz": 7335000, "mode": "AM", "label": "Spanish to Cuba", "schedules": [
         {"time": "2200-0600", "days_token": "", "days_mask": 127, "start_min": 1320, "end_min": 360, "valid_from": "2026-03-29", "valid_to": "2026-10-24"},
         {"time": "1000-1400", "days_token": "", "days_mask": 127, "start_min": 600, "end_min": 840, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}
       ]}
     ]},
-    {"key": "wrmi", "name": "WRMI Radio Miami International", "country": "United States", "tags": ["International", "Music"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "wrmi", "name": "WRMI Radio Miami International", "country": "United States", "tags": ["International", "Music"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official site: https://wrmi.net/", "channels": [
       {"hz": 5950000, "mode": "AM", "label": "Brokered English programming", "schedules": [{"time": "2300-0400", "days_token": "", "days_mask": 127, "start_min": 1380, "end_min": 240, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}]},
       {"hz": 7730000, "mode": "AM", "label": "Brokered English programming", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]},
       {"hz": 9395000, "mode": "AM", "label": "Brokered English programming", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]},
       {"hz": 15770000, "mode": "AM", "label": "Brokered English programming", "schedules": [{"time": "0000-2400", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 1440, "valid_from": null, "valid_to": null}]}
     ]},
-    {"key": "wbcq", "name": "WBCQ The Planet", "country": "United States", "tags": ["International", "Music"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "wbcq", "name": "WBCQ The Planet", "country": "United States", "tags": ["International", "Music"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official site: https://www.wbcq.com/", "channels": [
       {"hz": 5130000, "mode": "AM", "label": "Free-form / eclectic", "schedules": [
         {"time": "0000-0100", "days_token": "Sa", "days_mask": 32, "start_min": 0, "end_min": 60, "valid_from": null, "valid_to": null},
         {"time": "0000-0500", "days_token": "Su-Mo", "days_mask": 65, "start_min": 0, "end_min": 300, "valid_from": null, "valid_to": null},
@@ -122,26 +124,52 @@
       ]},
       {"hz": 7490000, "mode": "AM", "label": "Free-form / eclectic", "schedules": [{"time": "1600-0400", "days_token": "", "days_mask": 127, "start_min": 960, "end_min": 240, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}]}
     ]},
-    {"key": "wwcr", "name": "WWCR Nashville", "country": "United States", "tags": ["Religious"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "wwcr", "name": "WWCR Nashville", "country": "United States", "tags": ["Religious"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official site: https://wwcr.com/", "channels": [
       {"hz": 4840000, "mode": "AM", "label": "Religious / talk", "schedules": [{"time": "0000-1200", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 720, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}]},
       {"hz": 5935000, "mode": "AM", "label": "Religious / talk", "schedules": [{"time": "0000-1200", "days_token": "", "days_mask": 127, "start_min": 0, "end_min": 720, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}]},
       {"hz": 12160000, "mode": "AM", "label": "Religious / talk", "schedules": [{"time": "1500-2000", "days_token": "", "days_mask": 127, "start_min": 900, "end_min": 1200, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}]},
       {"hz": 13845000, "mode": "AM", "label": "Religious / talk", "schedules": [{"time": "1200-2400", "days_token": "", "days_mask": 127, "start_min": 720, "end_min": 1440, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}]}
     ]},
-    {"key": "winb", "name": "WINB", "country": "United States", "tags": ["Religious"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "winb", "name": "WINB", "country": "United States", "tags": ["Religious"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official site: https://www.winb.com/", "channels": [
       {"hz": 9265000, "mode": "AM", "label": "Religious", "schedules": [{"time": "1900-0400", "days_token": "", "days_mask": 127, "start_min": 1140, "end_min": 240, "valid_from": "2026-03-29", "valid_to": "2026-10-24"}]}
     ]},
-    {"key": "wtww", "name": "WTWW Lebanon TN", "country": "United States", "tags": ["Religious"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "wtww", "name": "WTWW Lebanon TN", "country": "United States", "tags": ["Religious"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Official site: https://wtww.org/", "channels": [
       {"hz": 5920000, "mode": "AM", "label": "Religious / music", "schedules": [{"time": "0130-0600", "days_token": "", "days_mask": 127, "start_min": 90, "end_min": 360, "valid_from": null, "valid_to": null}]},
       {"hz": 9475000, "mode": "AM", "label": "Religious / music", "schedules": [{"time": "2000-2400", "days_token": "", "days_mask": 127, "start_min": 1200, "end_min": 1440, "valid_from": null, "valid_to": null}]},
       {"hz": 9930000, "mode": "AM", "label": "HI acceptance signal (Cards 2-3)", "schedules": [{"time": "1300-0130", "days_token": "", "days_mask": 127, "start_min": 780, "end_min": 90, "valid_from": null, "valid_to": null}]}
     ]},
-    {"key": "e11", "name": "E11 voice numbers", "country": "Poland (attributed)", "tags": ["Numbers"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
+    {"key": "e11", "name": "E11 voice numbers", "country": "Poland (attributed)", "tags": ["Numbers"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Active English voice numbers station. Bundled rows are the currently valid EiBi A26 May–August analog snapshot. Schedule source: http://www.eibispace.de/", "channels": [
       {"hz": 4783000, "mode": "USB", "label": "Voice numbers (E11)", "schedules": [{"time": "1910-1920", "days_token": "We,Sa", "days_mask": 36, "start_min": 1150, "end_min": 1160, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
-      {"hz": 5082000, "mode": "USB", "label": "Voice numbers (E11)", "schedules": [{"time": "1530-1540", "days_token": "SaSu", "days_mask": 96, "start_min": 930, "end_min": 940, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]}
+      {"hz": 5082000, "mode": "USB", "label": "Voice numbers (E11)", "schedules": [{"time": "1530-1540", "days_token": "SaSu", "days_mask": 96, "start_min": 930, "end_min": 940, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 5231000, "mode": "USB", "label": "Voice numbers (E11)", "schedules": [{"time": "1605-1615", "days_token": "Tu,Su", "days_mask": 66, "start_min": 965, "end_min": 975, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 5409000, "mode": "USB", "label": "Voice numbers (E11)", "schedules": [{"time": "2000-2010", "days_token": "Th,Su", "days_mask": 72, "start_min": 1200, "end_min": 1210, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 5737000, "mode": "USB", "label": "Voice numbers (E11)", "schedules": [{"time": "1300-1310", "days_token": "Mo,Th", "days_mask": 9, "start_min": 780, "end_min": 790, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 7377000, "mode": "USB", "label": "Voice numbers (E11)", "schedules": [{"time": "0700-0710", "days_token": "SaSu", "days_mask": 96, "start_min": 420, "end_min": 430, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 7600000, "mode": "USB", "label": "Voice numbers (E11)", "schedules": [{"time": "1900-1910", "days_token": "Mo,Th", "days_mask": 9, "start_min": 1140, "end_min": 1150, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 8680000, "mode": "USB", "label": "Voice numbers (E11)", "schedules": [{"time": "0700-0710", "days_token": "Tu,Fr", "days_mask": 18, "start_min": 420, "end_min": 430, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 9150000, "mode": "USB", "label": "Voice numbers (E11)", "schedules": [{"time": "0600-0610", "days_token": "Fr,Su", "days_mask": 80, "start_min": 360, "end_min": 370, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 9610000, "mode": "USB", "label": "Voice numbers (E11)", "schedules": [{"time": "0745-0755", "days_token": "Mo", "days_mask": 1, "start_min": 465, "end_min": 475, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]}
     ]},
-    {"key": "e06", "name": "E06 voice numbers", "country": "Russia (attributed)", "tags": ["Numbers"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-22", "channels": [
-      {"hz": 11632000, "mode": "USB", "label": "Voice numbers (E06)", "schedules": [{"time": "0210-0220", "days_token": "Mo", "days_mask": 1, "start_min": 130, "end_min": 140, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]}
+    {"key": "e06", "name": "E06 voice numbers", "country": "Russia (attributed)", "tags": ["Numbers"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Active English voice numbers station. Bundled rows are the currently valid EiBi A26 July analog snapshot. Schedule source: http://www.eibispace.de/", "channels": [
+      {"hz": 11632000, "mode": "USB", "label": "Voice numbers (E06)", "schedules": [{"time": "0210-0220", "days_token": "Mo", "days_mask": 1, "start_min": 130, "end_min": 140, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]},
+      {"hz": 12189000, "mode": "USB", "label": "Voice numbers (E06)", "schedules": [{"time": "0400-0410", "days_token": "Th", "days_mask": 8, "start_min": 240, "end_min": 250, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]},
+      {"hz": 13825000, "mode": "USB", "label": "Voice numbers (E06)", "schedules": [{"time": "0500-0510", "days_token": "Th", "days_mask": 8, "start_min": 300, "end_min": 310, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]},
+      {"hz": 13827000, "mode": "USB", "label": "Voice numbers (E06)", "schedules": [{"time": "0310-0320", "days_token": "Mo", "days_mask": 1, "start_min": 190, "end_min": 200, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]},
+      {"hz": 14845000, "mode": "USB", "label": "Voice numbers (E06)", "schedules": [{"time": "0300-0310", "days_token": "Th", "days_mask": 8, "start_min": 180, "end_min": 190, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]},
+      {"hz": 15615000, "mode": "USB", "label": "Voice numbers (E06)", "schedules": [{"time": "0600-0610", "days_token": "Th", "days_mask": 8, "start_min": 360, "end_min": 370, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]}
+    ]},
+    {"key": "s06", "name": "S06 Russian voice numbers", "country": "Russia (attributed)", "tags": ["Numbers"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Active Russian voice numbers station. Bundled rows are currently valid EiBi A26 analog schedules. Schedule source: http://www.eibispace.de/", "channels": [
+      {"hz": 9322000, "mode": "USB", "label": "Voice numbers (S06)", "schedules": [{"time": "0420-0430", "days_token": "Mo-Fr", "days_mask": 31, "start_min": 260, "end_min": 270, "valid_from": null, "valid_to": null}]},
+      {"hz": 11616000, "mode": "USB", "label": "Voice numbers (S06)", "schedules": [{"time": "0400-0410", "days_token": "Mo-Fr", "days_mask": 31, "start_min": 240, "end_min": 250, "valid_from": null, "valid_to": null}]}
+    ]},
+    {"key": "s11a", "name": "S11a Polish voice numbers", "country": "Poland (attributed)", "tags": ["Numbers"], "source_url": "http://www.eibispace.de/dx/sked-a26.csv", "verified": "2026-07-23", "notes": "Active Russian-language voice numbers station attributed to Poland. Bundled rows are the currently valid EiBi A26 May–August snapshot. Schedule source: http://www.eibispace.de/", "channels": [
+      {"hz": 5149000, "mode": "USB", "label": "Voice numbers (S11a)", "schedules": [{"time": "0830-0840", "days_token": "SaSu", "days_mask": 96, "start_min": 510, "end_min": 520, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 6814000, "mode": "USB", "label": "Voice numbers (S11a)", "schedules": [{"time": "0915-0925", "days_token": "Mo,Fr", "days_mask": 17, "start_min": 555, "end_min": 565, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 9339000, "mode": "USB", "label": "Voice numbers (S11a)", "schedules": [{"time": "0700-0710", "days_token": "Mo,Th", "days_mask": 9, "start_min": 420, "end_min": 430, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 9448000, "mode": "USB", "label": "Voice numbers (S11a)", "schedules": [{"time": "1400-1410", "days_token": "Tu,Fr", "days_mask": 18, "start_min": 840, "end_min": 850, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 9968000, "mode": "USB", "label": "Voice numbers (S11a)", "schedules": [{"time": "0445-0455", "days_token": "Tu,Th", "days_mask": 10, "start_min": 285, "end_min": 295, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 12457000, "mode": "USB", "label": "Voice numbers (S11a)", "schedules": [{"time": "1850-1900", "days_token": "We,Sa", "days_mask": 36, "start_min": 1130, "end_min": 1140, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]},
+      {"hz": 20905000, "mode": "USB", "label": "Voice numbers (S11a)", "schedules": [{"time": "0725-0735", "days_token": "We,Fr", "days_mask": 20, "start_min": 445, "end_min": 455, "valid_from": "2026-05-01", "valid_to": "2026-08-31"}]}
     ]}
   ]
 }

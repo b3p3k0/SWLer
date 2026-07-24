@@ -9,6 +9,7 @@ export const store = {
   stationsLoaded: false,
   stationsError: null,
   sse: "connecting",  // connecting | open | reconnecting
+  tuning: null,
 };
 
 const subscribers = new Set();
@@ -52,7 +53,23 @@ export function connectEvents() {
     update({ audio: JSON.parse(event.data) });
   });
   source.addEventListener("tuning", (event) => {
-    update({ tuning: JSON.parse(event.data) });
+    const incoming = JSON.parse(event.data);
+    const currentGeneration = store.tuning?.generation;
+    if (
+      currentGeneration != null &&
+      incoming.generation < currentGeneration
+    ) {
+      return;
+    }
+    update({ tuning: incoming });
+  });
+  source.addEventListener("meter", (event) => {
+    if (!store.radio) return;
+    update({ radio: { ...store.radio, signal: JSON.parse(event.data) } });
+  });
+  source.addEventListener("receiver", (event) => {
+    if (!store.radio) return;
+    update({ radio: { ...store.radio, ...JSON.parse(event.data) } });
   });
   source.addEventListener("catalog", () => {
     // A refresh merged: pull the fresh catalog and status.
@@ -61,6 +78,22 @@ export function connectEvents() {
   });
   source.onopen = () => {
     update({ sse: "open" });
+    // A completion may have been missed during a gap. Give a still-active tune
+    // time to finish, then clear only the exact stale generation we observed.
+    const observed = store.tuning;
+    if (observed?.status === "started") {
+      setTimeout(() => {
+        if (
+          store.sse === "open" &&
+          store.tuning?.status === "started" &&
+          store.tuning.generation === observed.generation &&
+          store.tuning.frequency_hz === observed.frequency_hz &&
+          store.tuning.mode === observed.mode
+        ) {
+          update({ tuning: null });
+        }
+      }, 12000);
+    }
     // Resync after any gap: SSE only carries changes.
     fetchStatus();
     fetchStations();

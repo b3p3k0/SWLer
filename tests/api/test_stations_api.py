@@ -1,6 +1,9 @@
 """Narrow read-only /api/stations projection for the Listen view."""
 
 from contextlib import closing
+from datetime import UTC, datetime
+
+import swler.api.stations as stations_api
 
 from swler.catalog.models import DAILY_MASK
 from swler.catalog.repositories import (
@@ -79,6 +82,107 @@ def test_card4_compatibility_subset(app_client):
     assert channel["label"] == "Eng"
     assert channel["on_air"] is None
     assert isinstance(channel["schedules"], list)
+
+
+def test_schedule_states_next_airing_and_deterministic_channel_order(
+    app_client, monkeypatch
+):
+    client, app = app_client
+    now = datetime(2026, 7, 22, 12, 0, tzinfo=UTC)
+
+    class FrozenClock:
+        @staticmethod
+        def now(tz):
+            return now.astimezone(tz)
+
+    monkeypatch.setattr(stations_api, "datetime", FrozenClock)
+    with closing(app.state.db.connect()) as conn:
+        stations = StationRepository(conn)
+        channels = ChannelRepository(conn)
+        schedules = ScheduleRepository(conn)
+        station = stations.create("Schedule states", "user")
+
+        # Insert deliberately out of frequency and schedule order. Repository
+        # ordering is frequency/id; next_on_air_at is the earliest start.
+        on_air = channels.add(station.id, 12_000_000, "AM")
+        schedules.add(on_air.id, DAILY_MASK, 11 * 60, 13 * 60)
+
+        up_next = channels.add(station.id, 9_000_000, "AM")
+        schedules.add(up_next.id, DAILY_MASK, 16 * 60, 17 * 60)
+        schedules.add(up_next.id, DAILY_MASK, 14 * 60, 15 * 60)
+
+        channels.add(station.id, 10_000_000, "USB")  # no schedules: watch
+
+        expired = channels.add(station.id, 11_000_000, "AM")
+        schedules.add(
+            expired.id,
+            DAILY_MASK,
+            8 * 60,
+            9 * 60,
+            valid_to="2026-07-21",
+        )
+
+        hidden_only = channels.add(station.id, 13_000_000, "CW")
+        hidden_schedule = schedules.add(
+            hidden_only.id,
+            DAILY_MASK,
+            13 * 60,
+            14 * 60,
+        )
+        schedules.set_hidden(hidden_schedule.id, True)
+
+        beyond_horizon = channels.add(station.id, 14_000_000, "AM")
+        schedules.add(
+            beyond_horizon.id,
+            DAILY_MASK,
+            8 * 60,
+            9 * 60,
+            valid_from="2026-07-30",
+        )
+
+    station_data = client.get("/api/stations").json()["stations"][0]
+    got = station_data["channels"]
+    assert [channel["frequency_hz"] for channel in got] == [
+        9_000_000,
+        10_000_000,
+        11_000_000,
+        12_000_000,
+        13_000_000,
+        14_000_000,
+    ]
+    by_frequency = {channel["frequency_hz"]: channel for channel in got}
+
+    assert by_frequency[9_000_000]["schedule_state"] == "up_next"
+    assert by_frequency[9_000_000]["next_on_air_at"] == "2026-07-22T14:00:00Z"
+    assert by_frequency[9_000_000]["on_air"] is False
+
+    assert by_frequency[10_000_000]["schedule_state"] == "watch"
+    assert by_frequency[10_000_000]["next_on_air_at"] is None
+    assert by_frequency[10_000_000]["on_air"] is None
+
+    assert by_frequency[11_000_000]["schedule_state"] == "inactive"
+    assert by_frequency[11_000_000]["next_on_air_at"] is None
+    assert by_frequency[11_000_000]["on_air"] is False
+
+    assert by_frequency[12_000_000]["schedule_state"] == "on_air"
+    assert by_frequency[12_000_000]["next_on_air_at"] is None
+    assert by_frequency[12_000_000]["on_air"] is True
+
+    assert by_frequency[13_000_000]["schedule_state"] == "watch"
+    assert by_frequency[13_000_000]["next_on_air_at"] is None
+    assert by_frequency[13_000_000]["schedules"] == []
+
+    assert by_frequency[14_000_000]["schedule_state"] == "inactive"
+    assert by_frequency[14_000_000]["next_on_air_at"] is None
+
+    included = client.get("/api/stations?hidden=include").json()["stations"][0]
+    included_hidden = {
+        channel["frequency_hz"]: channel for channel in included["channels"]
+    }[13_000_000]
+    assert len(included_hidden["schedules"]) == 1
+    assert included_hidden["schedules"][0]["hidden"] is True
+    assert included_hidden["schedule_state"] == "watch"
+    assert included_hidden["next_on_air_at"] is None
 
 
 def _seed_filter_fixture(app):

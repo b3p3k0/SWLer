@@ -540,3 +540,403 @@ and the complete HI checklist below remain unclaimed until HI runs them.
    persistence, and EiBi-refresh survival.
 6. Confirm flat styling has no gradients, glow, excessive cards/pills, or
    transmit controls.
+
+## 16. v1.2 — Receiver controls, themes, and expanded directory
+
+The v1.2 addendum supersedes the older receive-command/catalog limits above.
+It keeps the same native runtime, database schema, trusted-network model, and
+receive-only boundary. Codex and bounded Codex subagents implemented and
+reviewed the cards; Claude was not used.
+
+### Card 1 — Typed receiver controls and tuning state — COMPLETE (software)
+
+- Expand the rigctld wire allowlist only for receive-side filter, RF gain,
+  squelch, AGC, preamp, attenuator, NR, NB, ANF, signal strength, and OVF.
+- Add strict one-field `PATCH /api/receiver`, actual read-back, separate
+  core/meter/receiver polling, and additive SSE events.
+- Give tunes monotonic generations and started/completed/superseded/error
+  events so stale work cannot clear a newer `Tuning…` state.
+
+Accept: exact model-3073 mappings; malformed/unknown/transmit commands rejected;
+serialized writes; strict API/guard/error behavior; fake-rig coverage.
+
+### Card 2 — Sticky receiver UI and three themes — COMPLETE (software)
+
+- Keep signal/OVF, filter, and RF gain visible; place squelch, AGC, preamp,
+  attenuator, NR, NB, and ANF in a compact Receiver disclosure.
+- Keep audio connected during tune; restore its real Loading/Listening/
+  Buffering/Audio-ready state after terminal tune feedback.
+- Add Logbook, Blue Dial, and Archive themes with System/Light/Dark appearance,
+  early pre-paint application, cross-tab updates, and per-mode filter
+  preferences.
+- Preserve the flat broadcast-logbook layout, 44 px targets, and no-gradient/
+  no-shadow/no-knob contract.
+
+Accept: generation-safe tuning/receiver request races, WCAG AA palettes,
+browser-local persistence, keyboard labels, responsive structure.
+
+### Card 3 — On air, Up next, and Watch — COMPLETE (software)
+
+- Calculate the earliest visible UTC schedule occurrence inside an inclusive
+  seven-day horizon, preserving start-day weekday/date semantics across
+  midnight.
+- Add `schedule_state` and `next_on_air_at` without removing the existing
+  tri-state `on_air`.
+- Render each channel once under On air now, Up next, Watch frequencies, or
+  nowhere when its schedule is inactive/expired. Search opens matching
+  disclosures.
+
+Accept: weekday/horizon boundaries, cross-midnight, validity, hidden schedules,
+deterministic order, focus-safe background refresh.
+
+### Card 4 — Content version 2 and linked notes — COMPLETE (software)
+
+- Transactionally upgrade existing catalogs with missing source-keyed content
+  and exactly-blank note backfills; leave custom/user/hidden/detached state
+  untouched.
+- Bundle 31 stations / 201 supported analog rows across EiBi, Priyom, and HF
+  Underground resources. Include current/likely active numbers families, all
+  16 HM01 inactive return-watch rows, and three pirate-watch groups.
+- Link seeded broadcaster/reference URLs by recognizing only absolute HTTP(S)
+  text and constructing safe external anchors.
+
+Accept: idempotence, zero-write rollback, attribution/licensing separation,
+no automatic network, minimum 100 rows, truthful active/watch classification.
+
+### Card 5 — Documentation and validation — COMPLETE (software)
+
+Software validation on 2026-07-23:
+
+- `377 passed` with one known upstream Starlette TestClient warning.
+- Ruff, strict mypy, Deno module checks, and `git diff --check` pass.
+- Independent frontend review found no blocker/required issue after receiver
+  state, tuning generation, stale-response, focus, and reconnect corrections.
+- Real model-3073 smoke read every new receive control and signal/OVF, wrote
+  each current value back safely, and verified a same-frequency/mode tune.
+  No PTT or other radio-output command was sent.
+- Fresh runtime: 31 stations / 201 channels; 20 on air, 68 up next, and 113
+  watch rows at the smoke-test instant.
+
+The snap-confined Chromium screenshot attempt again timed out on the live SSE
+page and produced no artifact. Browser feel/overflow, actual audio, themes, and
+real tune transitions remain the HI pass below.
+
+## 17. v1.2 HI acceptance
+
+1. At 390, 768, and 1440 px, inspect all three themes in light and dark.
+2. Confirm sticky chrome and the Receiver disclosure do not obstruct content
+   or create horizontal page overflow.
+3. Start audio, tune several rows, and confirm `Tuning…` returns to the correct
+   audio state without restarting the stream.
+4. Exercise the three filter widths per mode, RF gain, squelch, AGC, preamp,
+   attenuator, NR, NB, and ANF; confirm UI/radio read-back agree.
+5. Confirm signal movement and OVF behavior are useful but visually restrained.
+6. Search/filter all three directory sections; verify scheduled rows and
+   unscheduled watch rows are clearly different.
+7. Confirm HM01 says inactive return watch and seeded notes open safe,
+   relevant external links.
+8. Restart SWLer: catalog data persists; theme/filter preferences remain
+   browser-local.
+9. Confirm no radio-output path, waterfall, gradient, glow, pill overload, or
+   excessive card styling appeared.
+
+## 18. v1.3 — Catalog audition scanning (APPROVED PLAN)
+
+SWLer v1.3 adds an application-managed loop over known catalog channels. It
+does **not** sweep frequency ranges, use IC-7300 scan memories, or expose
+Hamlib's generic scan command. Each step uses the existing typed receive-only
+tune/read-back path, keeps the browser audio stream connected, and remains
+visible to every browser through shared server state.
+
+Approved layout references:
+
+- `docs/mockups/v1.3-scan-set-builder.png`
+- `docs/mockups/v1.3-scan-paused-responsive.png`
+
+The mockups are hierarchy and behavior contracts, not literal station data or
+pixel specifications.
+
+### Decisions
+
+- Hybrid entry points: Quick Scan snapshots the current Listen filters; named
+  Scan Sets store explicit channels in SQLite and are shared by all browsers.
+- Quick Scan includes On air now by default, can explicitly include Watch
+  frequencies, and never includes Up next. Search/category filters are
+  preserved in the queue snapshot.
+- Multiple channels are ordered round-robin by station so one broadcaster
+  cannot monopolize the beginning of a run. A saved set may subsequently be
+  reordered explicitly.
+- Dwell is an integer from 15 through 60 seconds. The UI offers 15/30/45/60;
+  default is 15. A fixed 1.5-second post-read-back settling interval is outside
+  the advertised dwell.
+- Loop is enabled by default and may be disabled per run or saved-set default.
+- Pause holds the current frequency indefinitely. Previous/Next while paused
+  tune one queue entry and remain paused; Resume restarts timed progression.
+  Stop leaves receive audio and the radio on the current channel.
+- One scan run exists for the one shared receiver. All browsers see and may
+  control it. Starting a replacement requires explicit confirmation.
+- A manual/API tune or a physical frequency/mode change pauses the run before
+  the scanner can fight the user.
+- When the final audio listener disappears, a 15-second grace timer begins. If
+  no listener returns, the run pauses with reason `no_listeners`; reconnecting
+  never resumes it automatically.
+- Saved sets persist. Active runs are intentionally ephemeral and never resume
+  after application restart.
+- S-meter data remains informational. v1.3 does not auto-hold on strength,
+  squelch, voice detection, or DCD.
+
+### Card 1 — Scan-set schema and repositories
+
+Add schema migration 3, with the existing backup-before-upgrade and
+one-migration-per-transaction guarantees:
+
+```text
+scan_sets
+  id, name (unique case-insensitively), dwell_seconds, loop,
+  created_at, updated_at
+
+scan_set_channels
+  scan_set_id, channel_id, position
+  PK (scan_set_id, channel_id)
+  UNIQUE (scan_set_id, position)
+  FKs cascade when a set or channel is deleted
+```
+
+Repository operations create, list, read, replace, rename, and delete sets.
+Names are trimmed, 1–80 characters, and case-insensitively unique. Dwell is
+15–60 seconds. Membership is an ordered, duplicate-free list of existing
+channel IDs; empty sets may be saved but cannot start. Hidden channels remain
+referenced but are skipped when a run snapshot is built. Source refreshes keep
+the reference because they update/hide rather than replace source-owned
+channels; hard deletion removes membership through the foreign key.
+
+Acceptance: empty-DB migration, populated-DB backup, rollback on injected
+failure, restart persistence, case-insensitive duplicate rejection, order
+replacement, channel-delete cascade, hidden/reference behavior, and no changes
+to station/source preservation rules.
+
+### Card 2 — Shared scan service and queue construction
+
+Add one `ScanService` owned by application lifespan. Its public immutable state
+is additive to `/api/status` and publishes `event: scan` only on transitions:
+
+```text
+state:
+  idle | starting | tuning | settling | dwelling | paused | error
+run_id, source, queue_length, index, dwell_seconds, loop
+current, next
+phase_started_at, phase_ends_at
+pause_reason, error
+```
+
+Clients derive countdown display from UTC `phase_ends_at`; the server does not
+publish one event per second.
+
+The run state machine is:
+
+```text
+start
+  → build immutable queue snapshot
+  → tune/read back
+  → settle 1.5 s
+  → dwell 15..60 s
+  → next
+  → stop at end or loop to first
+```
+
+Quick queues are constructed server-side from the same catalog projection and
+UTC schedule classification used by Listen. Inputs are strict `q`, `tag`, and
+`include_watch`; Up next/inactive entries are excluded. Saved queues resolve
+their explicit channel IDs against current visible station/channel rows.
+Candidate count is capped at 500.
+
+Round-robin ordering takes the next channel from each alphabetically ordered
+station in turn, while each station's channels remain ascending by
+frequency/mode. Explicit saved order is retained unless the user invokes the
+round-robin reorder operation in the builder.
+
+Each step uses `RadioService.tune()` and existing passband validation. The
+start request supplies the initiating browser's approved per-mode filter
+preferences; fallback is the channel passband and then the existing mode
+default. RF gain, squelch, AGC, preamp, attenuator, NR, NB, and ANF are not
+modified.
+
+The scan service never holds its state lock while awaiting a radio operation.
+Every asynchronous result is checked against `run_id` before it can update
+state, preventing stale tune/timer completion after replacement, pause, Next,
+or Stop. A pause requested during an in-flight tune takes effect immediately
+after that safe tune completes; the tune itself is never cancelled halfway.
+
+Audio listener transitions feed a replaceable 15-second no-listener timer.
+Radio status changes outside the expected scan tune pause the run as
+`external_tune`. Shutdown stops the scan service before audio and radio
+services; no active-run row is written.
+
+Acceptance: deterministic injected-clock tests for settle/dwell/loop/once;
+empty/one/many queues; round-robin order; Previous/Next in running and paused
+states; pause/stop/replacement races; stale timer/tune suppression; tune
+failure; manual/external tune; radio disconnect; zero-listener grace and
+reconnect; multiple listeners; shutdown; and proof that only existing typed
+receive tune commands reach the fake rig.
+
+### Card 3 — Strict APIs and shared-state integration
+
+Add same-origin JSON APIs:
+
+```text
+GET    /api/scan-sets
+GET    /api/scan-sets/{id}
+POST   /api/scan-sets
+PATCH  /api/scan-sets/{id}
+DELETE /api/scan-sets/{id}
+
+POST   /api/scan/start
+POST   /api/scan/control
+```
+
+Set create/replace payload:
+
+```json
+{
+  "name": "Night broadcasters",
+  "dwell_seconds": 15,
+  "loop": true,
+  "channel_ids": [41, 72, 9]
+}
+```
+
+Start uses a strict discriminated source:
+
+```json
+{
+  "source": {
+    "kind": "quick",
+    "q": "",
+    "tag": "International",
+    "include_watch": false
+  },
+  "dwell_seconds": 15,
+  "loop": true,
+  "replace_active": false,
+  "passbands": {"AM": 6000, "USB": 2400, "LSB": 2400, "CW": 500}
+}
+```
+
+or:
+
+```json
+{
+  "source": {"kind": "set", "scan_set_id": 3},
+  "dwell_seconds": 15,
+  "loop": true,
+  "replace_active": false,
+  "passbands": {"AM": 6000, "USB": 2400, "LSB": 2400, "CW": 500}
+}
+```
+
+Control contains exactly one action:
+
+```json
+{"action": "pause | resume | next | previous | stop"}
+```
+
+Start returns the full shared scan state. An active run with
+`replace_active=false`, invalid state transition, empty resolved queue, or
+unsupported action returns 409. Missing records return 404; validation is 422;
+radio unavailable is 503; rig/protocol failure follows the existing 409/502
+mapping. Pause and Stop are idempotent where doing so cannot hide an error.
+
+`POST /api/tune` first requests a scan pause with reason `manual_tune`.
+`/api/status` gains a top-level `scan` object; `/api/events` gains named
+`scan` events. No CORS, authentication, generic command, Hamlib `g` scan
+command, or transmit path is added.
+
+Acceptance: JSON/origin guards, CRUD and ordering, every state/control error,
+active replacement confirmation, manual-tune serialization, additive status,
+SSE reconnect snapshot, and route-allowlist regression.
+
+### Card 4 — Hybrid Listen UI and Scan Set workspace
+
+Add a compact Scan disclosure to Listen:
+
+- source: Quick Scan or saved set;
+- Quick Scan summary reflects current search/category and optional Watch;
+- channel count preview;
+- dwell select 15/30/45/60;
+- Loop checkbox, checked by default;
+- Start scan and Manage sets actions.
+
+Starting from a stopped audio state requests browser playback from the same
+user gesture and starts the shared run. Existing playback is never restarted.
+If playback cannot attach, the server's no-listener grace eventually pauses
+the run honestly.
+
+During a run, opaque sticky chrome shows state, position, frozen/active linear
+dwell progress, current and next channel, and Previous/Pause-or-Resume/Next/
+Stop. `Tuning…` and `Settling…` are temporary scan phases; the ordinary audio
+state remains independent. Stop scan does not stop audio. The directory marks
+the active/held row with one amber rule and text, not a card or glow.
+
+Manage sets opens a full Listen subview rather than adding a fourth application
+tab. Desktop follows the approved two-pane builder; tablet/mobile stack set
+selection, station library, and queue disclosures. Station expansion exposes
+explicit frequency/mode checkboxes. The queue supports keyboard buttons as
+well as drag ordering; “Round-robin stations” is a deliberate action.
+
+Quick Scan dwell/loop preferences may remain browser-local. Saved-set defaults
+and membership are server-side. A running scan remains authoritative through
+SSE across tabs/devices. A stale client response cannot replace a newer
+`run_id`.
+
+Acceptance at 390, 768, and 1440 px: 44 px targets, keyboard/focus usability,
+no horizontal overflow, sticky chrome remains usable, no-listener/manual/error
+reasons are clear, all three themes and appearances work, and no gradient,
+glow, pill overload, waterfall, recording, band-scan, or transmit UI appears.
+
+### Card 5 — Documentation, regression, and HI handoff
+
+Update the short README for Quick Scan, Scan Sets, dwell/settle behavior,
+manual pause, loop/stop semantics, shared control, and no-listener pausing.
+Update the technical reference with migration 3, API contracts, queue
+classification/order, state machine, timing, concurrency, SSE, browser keys,
+and the explicit statement that native IC-7300/Hamlib band scanning remains
+unused and unrepresentable.
+
+Automated final gate:
+
+```bash
+.venv/bin/python -m pytest
+.venv/bin/ruff check .
+.venv/bin/mypy src
+```
+
+Also run all-module `deno check`, `git diff --check`, route/receive-only/static
+UI scans, mockup integrity, and the file-size audit. Commit locally only after
+HI acceptance and the explicit word `commit`; never push.
+
+## 19. v1.3 HI acceptance
+
+1. Build a shared set with selected frequencies from several multi-frequency
+   stations; reload on another browser and confirm membership/order/defaults.
+2. Start Quick Scan from filtered On air now results with 15-second dwell;
+   confirm it scans only the snapshot and round-robins stations.
+3. Add Watch frequencies explicitly and confirm Up next is never included.
+4. Confirm tune/read-back and settling occur before the visible dwell, while
+   receive audio remains one continuous stream.
+5. Pause on an interesting station; Previous/Next step but stay paused; Resume
+   continues; Stop leaves that station playing.
+6. Complete one non-loop run, then enable Loop and observe wraparound.
+7. Start a replacement scan and confirm the required warning and clean
+   generation transition.
+8. Tune manually from another browser and with the physical radio; confirm the
+   scan pauses instead of fighting the user.
+9. Disconnect one of two listeners (scan continues), then the final listener;
+   reconnect inside 15 seconds, then repeat past 15 seconds and confirm the
+   explicit no-listener pause with no automatic resume.
+10. Disconnect the radio, force a tune failure, and restart SWLer; confirm
+    honest paused/error states, saved-set persistence, and no active-run
+    resurrection.
+11. Inspect all themes at 390/768/1440 px for sticky obstruction, overflow,
+    focus/touch behavior, and visual restraint.
+12. Confirm there is still no band sweep, Hamlib scan command, recording,
+    waterfall, raw command path, or transmit control.

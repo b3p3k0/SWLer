@@ -2,8 +2,6 @@
 
 _FORBIDDEN = (
     "waterfall",
-    "s-meter",
-    "meter",
     "ptt",
     "transmit",
     "record",
@@ -48,9 +46,28 @@ def test_listen_page_shell(app_client):
     assert 'id="station-detail"' in body
     assert 'id="stations-mobile-list"' in body
     assert 'id="tpl-station-index-row"' in body
-    assert 'id="tpl-onair-station"' in body
+    assert 'id="tpl-directory-station"' in body
     assert 'id="tpl-frequency-row"' in body
-    assert 'class="directory-columns"' in body
+    assert 'id="onair-list"' in body
+    assert 'id="up-next-list"' in body
+    assert 'id="watch-list"' in body
+    assert 'id="signal-meter"' in body
+    assert 'id="receiver-details"' in body
+    for control in (
+        "filter-width",
+        "rf-gain",
+        "squelch",
+        "agc",
+        "preamp",
+        "attenuator",
+        "noise-reduction",
+        "noise-blanker",
+        "auto-notch",
+    ):
+        assert f'id="{control}"' in body
+    assert body.count('class="secondary-action nudge"') == 4
+    assert 'id="theme-select"' in body
+    assert 'id="appearance-select"' in body
     assert 'id="tpl-channel-editor"' in body
     assert 'id="tpl-schedule-editor"' in body
     assert "Station management arrives" not in body  # placeholder removed
@@ -111,9 +128,12 @@ def test_static_assets_served(app_client):
     css = client.get("/static/css/app.css")
     assert css.status_code == 200
     assert "text/css" in css.headers["content-type"]
+    themes = client.get("/static/css/themes.css")
+    assert themes.status_code == 200
+    assert "text/css" in themes.headers["content-type"]
     for name in (
         "app", "state", "radio", "audio", "stations", "manage",
-        "station_form", "sources",
+        "station_form", "sources", "receiver", "theme",
     ):
         js = client.get(f"/static/js/{name}.js")
         assert js.status_code == 200, name
@@ -145,12 +165,14 @@ def test_static_source_assertions(app_client):
     # All-day schedules render as Continuous, not 0000–0000.
     assert 'return "Continuous"' in stations_js
     assert "start_min === 0 && entry.end_min === 1440" in stations_js
-    # Directory is grouped station -> active channels, not flattened cards.
-    assert "function onAirGroups()" in stations_js
+    # Directory is grouped station -> state-classified channels, not cards.
+    assert "function sectionGroups(state)" in stations_js
     assert "channels: station.channels" in stations_js
+    for state in ("on_air", "up_next", "watch"):
+        assert state in stations_js
     assert ".frequency_hz - b.frequency_hz" in stations_js
     assert 'localeCompare(b.station.name' in stations_js
-    assert "tpl-onair-station" in stations_js
+    assert "tpl-directory-station" in stations_js
     assert "tpl-frequency-row" in stations_js
     css = client.get("/static/css/app.css").text
     # Overflow hardening for user/source-derived text.
@@ -160,7 +182,7 @@ def test_static_source_assertions(app_client):
     # Broadcast-logbook direction: opaque sticky chrome and flat controls.
     assert "position: sticky" in css
     assert ".app-chrome" in css
-    assert ".directory-columns" in css
+    assert ".directory-section" in css
     assert ".onair-station .frequency-table thead" in css
     assert "gradient" not in css.lower()
     assert "box-shadow" not in css.lower()
@@ -169,6 +191,13 @@ def test_static_source_assertions(app_client):
     assert "@media (max-width: 1023px)" in css
     assert '"volume volume volume"' in css
     assert ".volume-row { display: none" not in css
+    assert ".signal-meter" in css
+    assert ".receiver-strip" in css
+    themes_css = client.get("/static/css/themes.css").text
+    assert 'html[data-theme="blue-dial"]' in themes_css
+    assert 'html[data-theme="archive"]' in themes_css
+    assert "gradient" not in themes_css.lower()
+    assert "box-shadow" not in themes_css.lower()
     app_js = client.get("/static/js/app.js").text
     # One initial matchMedia decision for the manual-tuning disclosure.
     assert "manual-details" in app_js
@@ -207,6 +236,9 @@ def test_static_source_assertions(app_client):
     ):
         assert count in manage_js
     assert "textContent" in manage_js
+    assert "new URL(candidate)" in manage_js
+    assert 'link.rel = "noopener noreferrer"' in manage_js
+    assert "innerHTML" not in manage_js
     # One-second radio SSE frames update row state without rebuilding the
     # master-detail/mobile DOM and collapsing disclosures or moving focus.
     assert "subscribe(updateWorkspaceRadioState)" in manage_js
@@ -215,6 +247,16 @@ def test_static_source_assertions(app_client):
         "function updateWorkspaceRadioState", 1
     )[1].split("\n}", 1)[0]
     assert "subscribe(onStoreUpdate)" in stations_js
+    theme_js = client.get("/static/js/theme.js").text
+    assert "swler.theme" in theme_js
+    assert "swler.appearance" in theme_js
+    assert "prefers-color-scheme: light" in theme_js
+    assert 'addEventListener("storage"' in theme_js
+    receiver_js = client.get("/static/js/receiver.js").text
+    assert 'fetch("/api/receiver"' in receiver_js
+    assert "swler.filter." in receiver_js
+    assert "setTimeout" in receiver_js and "150" in receiver_js
+    assert "STRENGTH" not in receiver_js
     form_js = client.get("/static/js/station_form.js").text
     assert "save.disabled = true" in form_js
     assert "finally" in form_js
@@ -227,6 +269,7 @@ def test_static_source_assertions(app_client):
     assert '"Loading stream…"' in audio_js
     assert '"Buffering…"' in audio_js
     assert '"Listening"' in audio_js
+    assert '"Tuning…"' in audio_js
     assert 'icon.textContent = desiredListening ? "■" : "▶"' in audio_js
     assert '!desiredListening && playbackPhase === "stopped"' in audio_js
     for event_name in ("playing", "waiting", "stalled"):

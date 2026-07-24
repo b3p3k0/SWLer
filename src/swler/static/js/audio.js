@@ -104,7 +104,9 @@ function render() {
     return;
   }
   listen.disabled = audio.state === "unconfigured";
-  if (audio.state === "unconfigured") {
+  if (store.tuning && store.tuning.status === "started") {
+    status.textContent = "Tuning…";
+  } else if (audio.state === "unconfigured") {
     status.textContent = "Audio is not configured.";
   } else if (desiredListening && playbackPhase === "loading") {
     status.textContent = "Loading stream…";

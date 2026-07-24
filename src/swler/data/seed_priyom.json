@@ -1,24 +1,193 @@
 {
   "meta": {
-    "source": "Priyom.org (station identification and frequencies only; no schedule data is included)",
-    "source_url": "https://priyom.org/number-stations/morse/m12",
-    "activity_url": "https://priyom.org/number-stations/morse/m12/monday-thursday-2000z-2300z",
+    "source": "Priyom.org station status, analog mode, frequency, and selected schedule data",
+    "source_urls": [
+      "https://priyom.org/number-stations/english/e07",
+      "https://priyom.org/number-stations/morse/m01",
+      "https://priyom.org/number-stations/morse/m12",
+      "https://priyom.org/number-stations/morse/m12/fixed-frequency-network",
+      "https://priyom.org/number-stations/morse/m14",
+      "https://priyom.org/number-stations/other/v07",
+      "https://priyom.org/number-stations/other/v13",
+      "https://priyom.org/number-stations/other/v21",
+      "https://priyom.org/number-stations/other/v32",
+      "https://priyom.org/number-stations/digital/hm01"
+    ],
     "license": "CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/). This data file is NOT covered by the project's GPL-3.0-only license; it is independently licensed data distributed alongside the program as an aggregate. Attribution: Priyom.org. Adaptations of this data must be shared under the same license; commercial redistribution of this data file is not permitted — remove this single file for commercial redistribution; the application seeds everything else without it.",
-    "verified": "2026-07-22",
-    "note": "Priyom lists M12 as Active (CW). The July Monday/Thursday 2000z sequence 12217/10817/9317 kHz is on an activity page marked under investigation, last known 2026-01-12; therefore no schedules are bundled — these are watch frequencies only."
+    "verified": "2026-07-23",
+    "note": "Only SWLer-supported analog AM, USB, and CW tuning rows are included. Monthly rotating frequencies are labeled with their July 2026 validity. Fixed-frequency M12 schedules and the current V32 schedule are included; other entries are unscheduled watch rows. HM01 is off air since August 2024 and is included only as an inactive AM voice return-watch; its unsupported digital payload is excluded."
   },
   "stations": [
     {
+      "key": "e07",
+      "name": "E07 English Man",
+      "country": "Russia (attributed)",
+      "tags": ["Numbers"],
+      "source_url": "https://priyom.org/number-stations/english/e07",
+      "verified": "2026-07-23",
+      "notes": "Active English voice numbers station. These USB rows are the July 2026 Moscow rotations and expire after the month. Reference: https://priyom.org/number-stations/english/e07",
+      "channels": [
+        {"hz": 16232000, "mode": "USB", "label": "E07 July 2026 Tue/Fri first sending", "schedules": [{"time": "1500-1510", "days_token": "Tu,Fr", "days_mask": 18, "start_min": 900, "end_min": 910, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]},
+        {"hz": 18332000, "mode": "USB", "label": "E07 July 2026 Tue/Fri second sending", "schedules": [{"time": "1520-1530", "days_token": "Tu,Fr", "days_mask": 18, "start_min": 920, "end_min": 930, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]},
+        {"hz": 19132000, "mode": "USB", "label": "E07 July 2026 Tue/Fri third sending", "schedules": [{"time": "1540-1550", "days_token": "Tu,Fr", "days_mask": 18, "start_min": 940, "end_min": 950, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]},
+        {"hz": 19235000, "mode": "USB", "label": "E07 July 2026 Thu/Sat first sending", "schedules": [{"time": "1000-1010", "days_token": "Th,Sa", "days_mask": 40, "start_min": 600, "end_min": 610, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]},
+        {"hz": 18368000, "mode": "USB", "label": "E07 July 2026 Thu/Sat second sending", "schedules": [{"time": "1020-1030", "days_token": "Th,Sa", "days_mask": 40, "start_min": 620, "end_min": 630, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]},
+        {"hz": 17421000, "mode": "USB", "label": "E07 July 2026 Thu/Sat third sending", "schedules": [{"time": "1040-1050", "days_token": "Th,Sa", "days_mask": 40, "start_min": 640, "end_min": 650, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]}
+      ]
+    },
+    {
+      "key": "m01",
+      "name": "M01 CW numbers",
+      "country": "Russia (attributed)",
+      "tags": ["Numbers"],
+      "source_url": "https://priyom.org/number-stations/morse/m01",
+      "verified": "2026-07-23",
+      "notes": "Active CW numbers station. These are its published May–August seasonal frequencies; no on-air schedule is bundled because the activity pages were last updated in 2025. Reference: https://priyom.org/number-stations/morse/m01",
+      "channels": [
+        {"hz": 5320000, "mode": "CW", "label": "M01 May–August 1800 UTC watch", "schedules": []},
+        {"hz": 4903000, "mode": "CW", "label": "M01 May–August 2000 UTC watch", "schedules": []},
+        {"hz": 6435000, "mode": "CW", "label": "M01 May–August Saturday watch", "schedules": []},
+        {"hz": 6780000, "mode": "CW", "label": "M01 May–August Sunday watch", "schedules": []}
+      ]
+    },
+    {
       "key": "m12",
       "name": "M12 CW numbers",
-      "country": null,
+      "country": "Russia (attributed)",
       "tags": ["Numbers"],
       "source_url": "https://priyom.org/number-stations/morse/m12",
-      "verified": "2026-07-22",
+      "verified": "2026-07-23",
+      "notes": "Active CW numbers station. Fixed-frequency-network schedules are stable year-round; the three additional rows are unscheduled watch frequencies retained from the earlier catalog. Reference: https://priyom.org/number-stations/morse/m12",
       "channels": [
-        {"hz": 12217000, "mode": "CW", "label": "M12 CW watch", "schedules": []},
-        {"hz": 10817000, "mode": "CW", "label": "M12 CW watch", "schedules": []},
-        {"hz": 9317000, "mode": "CW", "label": "M12 CW watch", "schedules": []}
+        {"hz": 12217000, "mode": "CW", "label": "M12 unscheduled watch", "schedules": []},
+        {"hz": 10817000, "mode": "CW", "label": "M12 unscheduled watch", "schedules": []},
+        {"hz": 9317000, "mode": "CW", "label": "M12 unscheduled watch / fixed-frequency pool", "schedules": []},
+        {"hz": 13386000, "mode": "CW", "label": "M12 fixed network ID 725", "schedules": [{"time": "1230-1240", "days_token": "Mo", "days_mask": 1, "start_min": 750, "end_min": 760}]},
+        {"hz": 12189000, "mode": "CW", "label": "M12 fixed network ID 725", "schedules": [{"time": "1250-1300", "days_token": "Mo", "days_mask": 1, "start_min": 770, "end_min": 780}]},
+        {"hz": 11491000, "mode": "CW", "label": "M12 fixed network ID 725", "schedules": [{"time": "1310-1320", "days_token": "Mo", "days_mask": 1, "start_min": 790, "end_min": 800}]},
+        {"hz": 11519000, "mode": "CW", "label": "M12 fixed network ID 289", "schedules": [{"time": "1100-1110", "days_token": "Tu", "days_mask": 2, "start_min": 660, "end_min": 670}]},
+        {"hz": 12194000, "mode": "CW", "label": "M12 fixed network ID 289", "schedules": [{"time": "1120-1130", "days_token": "Tu", "days_mask": 2, "start_min": 680, "end_min": 690}]},
+        {"hz": 13407000, "mode": "CW", "label": "M12 fixed network ID 289", "schedules": [{"time": "1140-1150", "days_token": "Tu", "days_mask": 2, "start_min": 700, "end_min": 710}]},
+        {"hz": 12162000, "mode": "CW", "label": "M12 fixed network ID 546", "schedules": [{"time": "1900-1910", "days_token": "We,Sa", "days_mask": 36, "start_min": 1140, "end_min": 1150}]},
+        {"hz": 11566000, "mode": "CW", "label": "M12 fixed network ID 546", "schedules": [{"time": "1920-1930", "days_token": "We,Sa", "days_mask": 36, "start_min": 1160, "end_min": 1170}]},
+        {"hz": 10711000, "mode": "CW", "label": "M12 fixed network ID 546", "schedules": [{"time": "1940-1950", "days_token": "We,Sa", "days_mask": 36, "start_min": 1180, "end_min": 1190}]},
+        {"hz": 9176000, "mode": "CW", "label": "M12 fixed network ID 257", "schedules": [{"time": "0400-0410", "days_token": "Th", "days_mask": 8, "start_min": 240, "end_min": 250}]},
+        {"hz": 7931000, "mode": "CW", "label": "M12 fixed network ID 257", "schedules": [{"time": "0420-0430", "days_token": "Th", "days_mask": 8, "start_min": 260, "end_min": 270}]},
+        {"hz": 6904000, "mode": "CW", "label": "M12 fixed network ID 257", "schedules": [{"time": "0440-0450", "days_token": "Th", "days_mask": 8, "start_min": 280, "end_min": 290}]},
+        {"hz": 11435000, "mode": "CW", "label": "M12 fixed network ID 938", "schedules": [{"time": "1800-1810", "days_token": "Th", "days_mask": 8, "start_min": 1080, "end_min": 1090}]},
+        {"hz": 10598000, "mode": "CW", "label": "M12 fixed network ID 938", "schedules": [{"time": "1820-1830", "days_token": "Th", "days_mask": 8, "start_min": 1100, "end_min": 1110}]},
+        {"hz": 9327000, "mode": "CW", "label": "M12 fixed network ID 938", "schedules": [{"time": "1840-1850", "days_token": "Th", "days_mask": 8, "start_min": 1120, "end_min": 1130}]}
+      ]
+    },
+    {
+      "key": "m14",
+      "name": "M14 CW numbers",
+      "country": "Russia (attributed)",
+      "tags": ["Numbers"],
+      "source_url": "https://priyom.org/number-stations/morse/m14",
+      "verified": "2026-07-23",
+      "notes": "Priyom marks M14 active but its main page publishes no fixed frequency and the selected activity-page logs are from 2022. These are watch rows only, not a current schedule claim. Reference: https://priyom.org/number-stations/morse/m14",
+      "channels": [
+        {"hz": 12211000, "mode": "CW", "label": "M14 activity-page watch; current use uncertain", "schedules": []},
+        {"hz": 10243000, "mode": "CW", "label": "M14 activity-page watch; current use uncertain", "schedules": []}
+      ]
+    },
+    {
+      "key": "v07",
+      "name": "V07 Spanish Lady",
+      "country": "Russia (attributed)",
+      "tags": ["Numbers"],
+      "source_url": "https://priyom.org/number-stations/other/v07",
+      "verified": "2026-07-23",
+      "notes": "Active Spanish voice numbers station. These USB rows are its July 2026 Khabarovsk rotation and expire after the month. Reference: https://priyom.org/number-stations/other/v07",
+      "channels": [
+        {"hz": 13978000, "mode": "USB", "label": "V07 July 2026 first sending", "schedules": [{"time": "0700-0710", "days_token": "Su", "days_mask": 64, "start_min": 420, "end_min": 430, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]},
+        {"hz": 13378000, "mode": "USB", "label": "V07 July 2026 second sending", "schedules": [{"time": "0720-0730", "days_token": "Su", "days_mask": 64, "start_min": 440, "end_min": 450, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]},
+        {"hz": 12178000, "mode": "USB", "label": "V07 July 2026 third sending", "schedules": [{"time": "0740-0750", "days_token": "Su", "days_mask": 64, "start_min": 460, "end_min": 470, "valid_from": "2026-07-01", "valid_to": "2026-07-31"}]}
+      ]
+    },
+    {
+      "key": "v13",
+      "name": "V13 New Star Broadcasting",
+      "country": "Taiwan (attributed)",
+      "tags": ["Numbers"],
+      "source_url": "https://priyom.org/number-stations/other/v13",
+      "verified": "2026-07-23",
+      "notes": "Active Mandarin voice numbers station. Priyom describes irregular daily operations; these published USB frequencies are unscheduled watch rows. Reference: https://priyom.org/number-stations/other/v13",
+      "channels": [
+        {"hz": 7502000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 7688000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 8169000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 8300000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 9276000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 11430000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 13974000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 14944000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 15250000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 15890000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 16050000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 17000000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 18040000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 19052000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 20025000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 20095000, "mode": "USB", "label": "V13 published watch", "schedules": []},
+        {"hz": 21000000, "mode": "USB", "label": "V13 published watch", "schedules": []}
+      ]
+    },
+    {
+      "key": "v21",
+      "name": "V21 The Babbler",
+      "country": "Cuba (attributed)",
+      "tags": ["Numbers"],
+      "source_url": "https://priyom.org/number-stations/other/v21",
+      "verified": "2026-07-23",
+      "notes": "Active Spanish voice station with erratic short broadcasts. The two published USB frequencies are watch rows without an on-air schedule. Reference: https://priyom.org/number-stations/other/v21",
+      "channels": [
+        {"hz": 6529000, "mode": "USB", "label": "V21 published watch", "schedules": []},
+        {"hz": 5637000, "mode": "USB", "label": "V21 published watch", "schedules": []}
+      ]
+    },
+    {
+      "key": "v32",
+      "name": "V32 Persian voice numbers",
+      "country": "Germany (transmitter attributed)",
+      "tags": ["Numbers"],
+      "source_url": "https://priyom.org/number-stations/other/v32",
+      "verified": "2026-07-23",
+      "notes": "Active Persian voice numbers station first observed in 2026. Priyom reports daily two-hour USB transmissions on 7910 kHz; 7842 kHz is retained as an alternate watch frequency. Reference: https://priyom.org/number-stations/other/v32",
+      "channels": [
+        {"hz": 7910000, "mode": "USB", "label": "V32 current primary", "schedules": [
+          {"time": "0200-0400", "days_token": "", "days_mask": 127, "start_min": 120, "end_min": 240},
+          {"time": "1800-2000", "days_token": "", "days_mask": 127, "start_min": 1080, "end_min": 1200}
+        ]},
+        {"hz": 7842000, "mode": "USB", "label": "V32 alternate watch", "schedules": []}
+      ]
+    },
+    {
+      "key": "hm01-return-watch",
+      "name": "HM01 inactive return watch",
+      "country": "Cuba (attributed)",
+      "tags": ["Numbers"],
+      "source_url": "https://priyom.org/number-stations/digital/hm01",
+      "verified": "2026-07-23",
+      "notes": "INACTIVE RETURN WATCH: HM01 has been off air since August 2024 after a transmitter failure. Priyom notes possible repair activity, but no return is confirmed. Rows tune only the AM voice component; unsupported digital payloads and the obsolete schedule are excluded. Reference: https://priyom.org/number-stations/digital/hm01",
+      "channels": [
+        {"hz": 9065000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 9155000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 9240000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 9330000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 10345000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 10715000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 10860000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 11435000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 11462000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 11530000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 11635000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 12180000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 13435000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 14375000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 16180000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []},
+        {"hz": 17480000, "mode": "AM", "label": "Inactive HM01 AM return-watch", "schedules": []}
       ]
     }
   ]

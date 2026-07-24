@@ -1,10 +1,17 @@
 import asyncio
+import json
 
 import pytest
 
 from swler.config import Settings
 from swler.radio.client import RigReportError
-from swler.radio.service import RadioService, RadioUnavailableError, TuneResult
+from swler.radio.service import (
+    RadioService,
+    RadioUnavailableError,
+    TuneDisposition,
+    TuneResult,
+    signal_label,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -92,8 +99,8 @@ async def test_latest_accepted_concurrency(fake):
     # First and final execute; every middle is superseded.
     assert isinstance(results[0], TuneResult)
     assert results[0].readback["frequency_hz"] == 5_000_000
-    assert results[1] == "superseded"
-    assert results[2] == "superseded"
+    assert results[1] == TuneDisposition(2, "superseded")
+    assert results[2] == TuneDisposition(3, "superseded")
     assert isinstance(results[3], TuneResult)
     assert results[3].readback["frequency_hz"] == 9_930_000
     assert results[3].verified is True
@@ -195,7 +202,7 @@ async def test_shutdown_resolves_pending(fake):
     second = asyncio.ensure_future(service.tune(6_000_000, "AM"))
     await asyncio.sleep(0.02)
     await service.stop()
-    assert await second == "shutdown"  # pending resolved, no hang
+    assert await second == TuneDisposition(2, "shutdown")  # no pending hang
     assert isinstance(await first, TuneResult)  # executing finished
 
 
@@ -213,3 +220,241 @@ async def test_poll_updates_state_and_reconnects(fake):
     await fake.start_on_same_port()
     await _wait_for(lambda: service.state.connected)
     await service.stop()
+
+
+async def test_initial_poll_populates_receiver_and_signal(fake):
+    fake.rf_gain = 0.6
+    fake.squelch = 0.2
+    fake.agc = 2
+    fake.preamp = 1
+    fake.attenuator_db = 20
+    fake.functions.update({"NR": True, "NB": True, "ANF": False})
+    fake.strength_db = 12
+    fake.overflow = True
+    service = _service(fake)
+    service.start()
+    await _wait_for(lambda: service.state.connected)
+    state = service.state
+    assert state.receiver().as_dict() == {
+        "passband_hz": 2400,
+        "rf_gain": 0.6,
+        "squelch": 0.2,
+        "agc": "fast",
+        "preamp": "p1",
+        "attenuator_db": 20,
+        "noise_reduction": True,
+        "noise_blanker": True,
+        "auto_notch": False,
+    }
+    assert state.signal.as_dict() == {
+        "strength_db": 12,
+        "label": "S9+12 dB",
+        "overflow": True,
+    }
+    await service.stop()
+
+
+async def test_receiver_and_meter_events_have_exact_additive_payloads(fake):
+    service = _service(
+        fake,
+        poll_interval=0.5,
+        meter_interval=0.02,
+        receiver_poll_interval=0.5,
+    )
+    queue = service.events.subscribe()
+    service.start()
+    await _wait_for(lambda: service.state.connected)
+    initial_events = []
+    while not queue.empty():
+        event, payload = queue.get_nowait()
+        initial_events.append((event, json.loads(payload)))
+    receiver_payloads = [
+        payload for event, payload in initial_events if event == "receiver"
+    ]
+    meter_payloads = [
+        payload for event, payload in initial_events if event == "meter"
+    ]
+    assert receiver_payloads[-1] == service.state.receiver().as_dict()
+    assert meter_payloads[-1] == service.state.signal.as_dict()
+
+    fake.received.clear()
+    fake.strength_db = 18
+    fake.overflow = True
+    await _wait_for(lambda: service.state.signal.strength_db == 18)
+    assert "+l STRENGTH" in fake.received
+    assert "+u OVF_STATUS" in fake.received
+    assert not any(
+        line in {"+l RF", "+l SQL", "+l AGC", "+l PREAMP", "+l ATT"}
+        for line in fake.received
+    )
+
+    receiver = await service.set_receiver("noise_reduction", True)
+    seen_receiver = None
+    seen_meter = None
+    while not queue.empty():
+        event, payload = queue.get_nowait()
+        if event == "receiver":
+            seen_receiver = json.loads(payload)
+        elif event == "meter":
+            seen_meter = json.loads(payload)
+    assert seen_receiver == receiver.as_dict()
+    assert seen_meter == {
+        "strength_db": 18,
+        "label": "S9+18 dB",
+        "overflow": True,
+    }
+    service.events.unsubscribe(queue)
+    await service.stop()
+
+
+async def test_receiver_changes_use_typed_commands_and_full_readback(fake):
+    service = _service(fake)
+    service.start()
+    await _wait_for(lambda: service.state.connected)
+    fake.received.clear()
+    changes = [
+        ("rf_gain", 0.5),
+        ("squelch", 0.25),
+        ("agc", "slow"),
+        ("preamp", "p2"),
+        ("attenuator_db", 20),
+        ("noise_reduction", True),
+        ("noise_blanker", True),
+        ("auto_notch", True),
+        ("passband_hz", 1800),
+    ]
+    for field_name, value in changes:
+        receiver = await service.set_receiver(field_name, value)
+        assert receiver.as_dict()[field_name] == value
+    for command in (
+        "+L RF 0.5",
+        "+L SQL 0.25",
+        "+L AGC 3",
+        "+L PREAMP 2",
+        "+L ATT 20",
+        "+U NR 1",
+        "+U NB 1",
+        "+U ANF 1",
+        "+M USB 1800",
+    ):
+        assert command in fake.received
+    fake.assert_only_allowlisted_commands()
+    await service.stop()
+
+
+async def test_receiver_validation_and_current_mode_filter_reject_without_set(fake):
+    service = _service(fake)
+    service.start()
+    await _wait_for(lambda: service.state.connected)
+    fake.received.clear()
+    with pytest.raises(ValueError):
+        await service.set_receiver("rf_gain", 1)
+    with pytest.raises(ValueError):
+        await service.set_receiver("noise_reduction", 1)
+    with pytest.raises(ValueError, match="current mode USB"):
+        await service.set_receiver("passband_hz", 6000)
+    assert not any(line.startswith(("+L", "+U", "+M")) for line in fake.received)
+    await service.stop()
+
+
+async def test_receiver_change_is_serialized_after_complete_tune(fake):
+    fake.behaviors["m"] = "late_reply"
+    fake.late_delay = 0.1
+    service = _service(fake, command_timeout=1.0)
+    service.start()
+    await _wait_for(lambda: service.state.connected, timeout=5.0)
+    fake.received.clear()
+    tune_task = asyncio.create_task(service.tune(9_930_000, "AM"))
+    await asyncio.sleep(0.03)
+    receiver_task = asyncio.create_task(service.set_receiver("rf_gain", 0.4))
+    await asyncio.gather(tune_task, receiver_task)
+    tune_start = fake.received.index("+M AM 6000")
+    assert fake.received[tune_start : tune_start + 4] == [
+        "+M AM 6000",
+        "+F 9930000",
+        "+f",
+        "+m",
+    ]
+    assert fake.received.index("+L RF 0.4") > tune_start + 3
+    await service.stop()
+
+
+async def test_tuning_events_have_monotonic_generations_and_terminal_states(fake):
+    fake.behaviors["m"] = "late_reply"
+    fake.late_delay = 0.1
+    service = _service(fake, command_timeout=1.0)
+    service.start()
+    await _wait_for(lambda: service.state.connected, timeout=5.0)
+    queue = service.events.subscribe()
+    first = asyncio.create_task(service.tune(5_000_000, "AM"))
+    await asyncio.sleep(0.03)
+    middle = asyncio.create_task(service.tune(6_000_000, "AM"))
+    await asyncio.sleep(0.01)
+    last = asyncio.create_task(service.tune(7_000_000, "AM"))
+    outcomes = await asyncio.gather(first, middle, last)
+    assert isinstance(outcomes[0], TuneResult)
+    assert outcomes[1] == TuneDisposition(2, "superseded")
+    assert isinstance(outcomes[2], TuneResult)
+    tuning = []
+    while not queue.empty():
+        event, payload = queue.get_nowait()
+        if event == "tuning":
+            tuning.append(json.loads(payload))
+    by_generation = {
+        generation: [item["status"] for item in tuning if item["generation"] == generation]
+        for generation in (1, 2, 3)
+    }
+    assert by_generation == {
+        1: ["started", "completed"],
+        2: ["started", "superseded"],
+        3: ["started", "completed"],
+    }
+    assert all(
+        set(item) == {
+            "generation",
+            "status",
+            "frequency_hz",
+            "mode",
+            "passband_hz",
+        }
+        for item in tuning
+    )
+    service.events.unsubscribe(queue)
+    await service.stop()
+
+
+async def test_tuning_error_event_is_terminal_and_safe(fake):
+    service = _service(fake)
+    service.start()
+    await _wait_for(lambda: service.state.connected)
+    queue = service.events.subscribe()
+    fake.behaviors["F"] = "rprt_error"
+    fake.rprt_code = -9
+    with pytest.raises(RigReportError):
+        await service.tune(9_930_000, "AM")
+    tuning = []
+    while not queue.empty():
+        event, payload = queue.get_nowait()
+        if event == "tuning":
+            tuning.append(json.loads(payload))
+    assert [item["status"] for item in tuning] == ["started", "error"]
+    assert tuning[-1]["generation"] == 1
+    assert tuning[-1]["error"].startswith("rigctld reported -9")
+    service.events.unsubscribe(queue)
+    await service.stop()
+
+
+@pytest.mark.parametrize(
+    ("strength", "label"),
+    [
+        (None, "Unavailable"),
+        (-60, "S0"),
+        (-54, "S0"),
+        (-48, "S1"),
+        (-6, "S8"),
+        (0, "S9"),
+        (20, "S9+20 dB"),
+    ],
+)
+async def test_signal_label(strength, label):
+    assert signal_label(strength) == label

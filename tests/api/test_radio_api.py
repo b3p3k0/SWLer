@@ -5,6 +5,7 @@ import pytest
 
 from swler.config import Settings
 from swler.main import create_app
+from swler.radio.service import TuneDisposition
 from tests.radio.fake_rig import FakeRig
 
 
@@ -26,6 +27,7 @@ def test_tune_happy_path(app_client):
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "tuned"
+    assert body["generation"] == 1
     assert body["verified"] is True
     assert body["requested"] == {
         "frequency_hz": 9_930_000,
@@ -129,17 +131,17 @@ def test_superseded_and_shutdown_mappings(app_client, monkeypatch):
     _wait_connected(client)
 
     async def fake_superseded(*args, **kwargs):
-        return "superseded"
+        return TuneDisposition(42, "superseded")
 
     monkeypatch.setattr(app.state.radio, "tune", fake_superseded)
     response = client.post(
         "/api/tune", json={"frequency_hz": 9_930_000, "mode": "AM"}
     )
     assert response.status_code == 200
-    assert response.json() == {"status": "superseded"}
+    assert response.json() == {"status": "superseded", "generation": 42}
 
     async def fake_shutdown(*args, **kwargs):
-        return "shutdown"
+        return TuneDisposition(42, "shutdown")
 
     monkeypatch.setattr(app.state.radio, "tune", fake_shutdown)
     assert (
@@ -148,6 +150,139 @@ def test_superseded_and_shutdown_mappings(app_client, monkeypatch):
         ).status_code
         == 503
     )
+
+
+@pytest.mark.parametrize(
+    ("patch", "wire_command", "expected"),
+    [
+        ({"rf_gain": 1}, "+L RF 1", 1.0),
+        ({"rf_gain": 0.5}, "+L RF 0.5", 0.5),
+        ({"squelch": 0}, "+L SQL 0", 0.0),
+        ({"squelch": 0.25}, "+L SQL 0.25", 0.25),
+        ({"passband_hz": 1800}, "+M USB 1800", 1800),
+        ({"agc": "fast"}, "+L AGC 2", "fast"),
+        ({"agc": "medium"}, "+L AGC 5", "medium"),
+        ({"agc": "slow"}, "+L AGC 3", "slow"),
+        ({"preamp": "off"}, "+L PREAMP 0", "off"),
+        ({"preamp": "p1"}, "+L PREAMP 1", "p1"),
+        ({"preamp": "p2"}, "+L PREAMP 2", "p2"),
+        ({"attenuator_db": 20}, "+L ATT 20", 20),
+        ({"noise_reduction": True}, "+U NR 1", True),
+        ({"noise_blanker": True}, "+U NB 1", True),
+        ({"auto_notch": True}, "+U ANF 1", True),
+    ],
+)
+def test_receiver_patch_happy_path(
+    app_client, fake_rig, patch, wire_command, expected
+):
+    client, _app = app_client
+    _wait_connected(client)
+    fake_rig.received.clear()
+    response = client.patch("/api/receiver", json=patch)
+    assert response.status_code == 200
+    body = response.json()
+    field_name = next(iter(patch))
+    assert body["changed"] == field_name
+    assert body["receiver"][field_name] == expected
+    assert set(body["receiver"]) == {
+        "passband_hz",
+        "rf_gain",
+        "squelch",
+        "agc",
+        "preamp",
+        "attenuator_db",
+        "noise_reduction",
+        "noise_blanker",
+        "auto_notch",
+    }
+    assert wire_command in fake_rig.received
+
+
+def test_receiver_patch_exactly_one_strict_field_and_no_set_commands(
+    app_client, fake_rig
+):
+    client, _app = app_client
+    _wait_connected(client)
+    fake_rig.received.clear()
+    bad_bodies = [
+        {},
+        {"rf_gain": None},
+        {"rf_gain": True},
+        {"rf_gain": "0.5"},
+        {"rf_gain": 1.1},
+        {"passband_hz": "1800"},
+        {"attenuator_db": 10},
+        {"noise_reduction": 1},
+        {"noise_reduction": "true"},
+        {"agc": "off"},
+        {"rf_gain": 0.5, "squelch": 0.1},
+        {"rf_gain": 0.5, "bogus": False},
+    ]
+    for body in bad_bodies:
+        response = client.patch("/api/receiver", json=body)
+        assert response.status_code == 422, (body, response.text)
+    assert not any(
+        line.startswith(("+L", "+U", "+M")) for line in fake_rig.received
+    )
+
+
+def test_receiver_patch_rejects_filter_for_current_mode_without_setting(
+    app_client, fake_rig
+):
+    client, _app = app_client
+    _wait_connected(client)
+    fake_rig.received.clear()
+    response = client.patch("/api/receiver", json={"passband_hz": 6000})
+    assert response.status_code == 422
+    assert "current mode USB" in response.json()["detail"]
+    assert not any(
+        line.startswith(("+L", "+U", "+M")) for line in fake_rig.received
+    )
+
+
+def test_receiver_patch_guard_rejections(app_client):
+    client, _app = app_client
+    response = client.patch(
+        "/api/receiver",
+        content=b"rf_gain=0.5",
+        headers={"content-type": "text/plain"},
+    )
+    assert response.status_code == 415
+    response = client.patch(
+        "/api/receiver",
+        json={"rf_gain": 0.5},
+        headers={"origin": "http://evil.example"},
+    )
+    assert response.status_code == 403
+
+
+def test_receiver_patch_while_disconnected_returns_503(offline_client):
+    client, _app = offline_client
+    response = client.patch("/api/receiver", json={"rf_gain": 0.5})
+    assert response.status_code == 503
+
+
+def test_receiver_patch_rig_error_returns_502(app_client, fake_rig):
+    client, _app = app_client
+    _wait_connected(client)
+    fake_rig.behaviors["L"] = "rprt_error"
+    fake_rig.rprt_code = -9
+    response = client.patch("/api/receiver", json={"rf_gain": 0.5})
+    assert response.status_code == 502
+    assert "-9" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("rprt_code", [-4, -11])
+def test_receiver_patch_unsupported_capability_returns_409(
+    app_client, fake_rig, rprt_code
+):
+    client, _app = app_client
+    _wait_connected(client)
+    fake_rig.behaviors["L"] = "rprt_error"
+    fake_rig.rprt_code = rprt_code
+    response = client.patch("/api/receiver", json={"rf_gain": 0.5})
+    assert response.status_code == 409
+    assert response.json()["detail"] == "receiver control unsupported"
 
 
 @pytest.mark.anyio
@@ -213,6 +348,7 @@ def test_api_route_allowlist(app_client):
         "/api/status",
         "/api/events",
         "/api/tune",
+        "/api/receiver",
         "/api/audio/stream",
         "/api/stations",
         "/api/stations/{station_id}",

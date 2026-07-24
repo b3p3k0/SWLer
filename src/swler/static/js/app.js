@@ -4,9 +4,11 @@ import { connectEvents, fetchStations, fetchStatus, store, subscribe } from "./s
 import { initAudio } from "./audio.js";
 import { initManage } from "./manage.js";
 import { initRadio } from "./radio.js";
+import { initReceiver } from "./receiver.js";
 import { initSources } from "./sources.js";
 import { initStationForm } from "./station_form.js";
 import { initStations } from "./stations.js";
+import { initTheme } from "./theme.js";
 
 const TABS = ["listen", "stations", "settings"];
 
@@ -46,7 +48,9 @@ document.getElementById("manual-details").open = !window.matchMedia(
 ).matches;
 
 initRadio();
+initReceiver();
 initAudio();
+initTheme();
 initStations();
 initStationForm();
 initManage();

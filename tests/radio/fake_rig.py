@@ -12,7 +12,15 @@ _COMMAND_RE = re.compile(
     r"\+f|"
     r"\+m|"
     r"\+F \d+|"
-    r"\+M (?:AM 6000|USB 2400|LSB 2400|CW 500)"
+    r"\+M (?:AM (?:3000|6000|9000)|"
+    r"(?:USB|LSB) (?:1800|2400|3000)|CW (?:250|500|1200))|"
+    r"\+l (?:RF|SQL|AGC|PREAMP|ATT|STRENGTH)|"
+    r"\+L (?:RF|SQL) (?:0(?:\.\d+)?|1(?:\.0+)?)|"
+    r"\+L AGC (?:2|3|5)|"
+    r"\+L PREAMP (?:0|1|2)|"
+    r"\+L ATT (?:0|20)|"
+    r"\+u (?:NR|NB|ANF|OVF_STATUS)|"
+    r"\+U (?:NR|NB|ANF) [01]"
     r")$"
 )
 
@@ -35,6 +43,14 @@ class FakeRig:
         self.freq = 7_000_000
         self.mode = "USB"
         self.passband = 2400
+        self.rf_gain = 0.75
+        self.squelch = 0.0
+        self.agc = 5
+        self.preamp = 0
+        self.attenuator_db = 0
+        self.functions = {"NR": False, "NB": False, "ANF": False}
+        self.strength_db = -24
+        self.overflow = False
         self.freq_skew = 0  # added to reported frequency (read-back mismatch)
         self.behaviors: dict[str, str] = {}
         self.rprt_code = -1
@@ -140,9 +156,50 @@ class FakeRig:
             return (
                 f"get_mode:\nMode: {self.mode}\nPassband: {self.passband}\nRPRT 0\n"
             )
+        if command == "L":
+            _, token, raw_value = line.split()
+            if token == "RF":
+                self.rf_gain = float(raw_value)
+            elif token == "SQL":
+                self.squelch = float(raw_value)
+            elif token == "AGC":
+                self.agc = int(raw_value)
+            elif token == "PREAMP":
+                self.preamp = int(raw_value)
+            elif token == "ATT":
+                self.attenuator_db = int(raw_value)
+            return f"set_level: {token} {raw_value}\nRPRT 0\n"
+        if command == "l":
+            token = line.split()[1]
+            values = {
+                "RF": self.rf_gain,
+                "SQL": self.squelch,
+                "AGC": self.agc,
+                "PREAMP": self.preamp,
+                "ATT": self.attenuator_db,
+                "STRENGTH": self.strength_db,
+            }
+            return f"get_level: {token}\n{values[token]}\nRPRT 0\n"
+        if command == "U":
+            _, token, raw_value = line.split()
+            self.functions[token] = bool(int(raw_value))
+            return f"set_func: {token} {raw_value}\nRPRT 0\n"
+        if command == "u":
+            token = line.split()[1]
+            value = self.overflow if token == "OVF_STATUS" else self.functions[token]
+            return f"get_func: {token}\n{int(value)}\nRPRT 0\n"
         return "RPRT -1\n"
 
     @staticmethod
     def _echo(line: str) -> str:
-        names = {"F": "set_freq:", "f": "get_freq:", "M": "set_mode:", "m": "get_mode:"}
+        names = {
+            "F": "set_freq:",
+            "f": "get_freq:",
+            "M": "set_mode:",
+            "m": "get_mode:",
+            "L": "set_level:",
+            "l": "get_level:",
+            "U": "set_func:",
+            "u": "get_func:",
+        }
         return names.get(line[1] if len(line) > 1 else "", "unknown:")

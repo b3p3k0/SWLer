@@ -1,5 +1,5 @@
-// Grouped on-air directory. A station appears once with every active receive
-// frequency below it. Source/user text is assigned only through textContent.
+// Layered station directory. Source/user text is assigned only through
+// textContent; on-air/up-next/watch classification comes from the server.
 
 import { store, subscribe } from "./state.js";
 import { formatMHz, minutesToHHMM, tune } from "./radio.js";
@@ -11,6 +11,23 @@ let renderedLoaded = null;
 let renderedError = null;
 
 const DAY_LETTERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const SECTIONS = [
+  { state: "on_air", list: "onair-list", empty: "onair-empty" },
+  {
+    state: "up_next",
+    list: "up-next-list",
+    empty: "up-next-empty",
+    disclosure: "up-next-section",
+    count: "up-next-count",
+  },
+  {
+    state: "watch",
+    list: "watch-list",
+    empty: "watch-empty",
+    disclosure: "watch-section",
+    count: "watch-count",
+  },
+];
 
 export function scheduleWindow(entry) {
   if (entry.start_min === 0 && entry.end_min === 1440) return "Continuous";
@@ -18,7 +35,7 @@ export function scheduleWindow(entry) {
 }
 
 function scheduleSummary(schedules) {
-  if (schedules.length === 0) return "Schedule unknown";
+  if (schedules.length === 0) return "Unscheduled";
   return schedules
     .map((entry) => {
       const window = scheduleWindow(entry);
@@ -29,12 +46,12 @@ function scheduleSummary(schedules) {
     .join(", ");
 }
 
-function onAirGroups() {
+function sectionGroups(state) {
   return store.stations
     .map((station) => ({
       station,
       channels: station.channels
-        .filter((channel) => channel.on_air === true)
+        .filter((channel) => channel.schedule_state === state)
         .sort((a, b) => a.frequency_hz - b.frequency_hz || a.mode.localeCompare(b.mode)),
     }))
     .filter((group) => group.channels.length > 0)
@@ -70,18 +87,39 @@ function isTuned(channel) {
   );
 }
 
+function nextLabel(iso) {
+  if (!iso) return "Upcoming";
+  const date = new Date(iso);
+  const day = new Intl.DateTimeFormat(undefined, {
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(date);
+  const time = `${String(date.getUTCHours()).padStart(2, "0")}${String(
+    date.getUTCMinutes(),
+  ).padStart(2, "0")}`;
+  return `${day} ${time} UTC`;
+}
+
+function stateLabel(channel) {
+  if (channel.schedule_state === "on_air") return "On air";
+  if (channel.schedule_state === "up_next") return nextLabel(channel.next_on_air_at);
+  return "Watch";
+}
+
 function renderFrequency(channel) {
   const row = document
     .getElementById("tpl-frequency-row")
     .content.firstElementChild.cloneNode(true);
   row.dataset.frequencyHz = String(channel.frequency_hz);
   row.dataset.mode = channel.mode;
+  row.dataset.scheduleState = channel.schedule_state;
   row.querySelector(".frequency-value").textContent = formatMHz(channel.frequency_hz);
   row.querySelector(".frequency-mode").textContent = channel.mode;
   row.querySelector(".frequency-label").textContent = channel.label ?? "";
   row.querySelector(".frequency-schedule").textContent = scheduleSummary(
     channel.schedules,
   );
+  row.querySelector(".state-label").textContent = stateLabel(channel);
   if (isTuned(channel)) {
     row.classList.add("is-tuned");
     row.setAttribute("aria-current", "true");
@@ -100,7 +138,7 @@ function renderFrequency(channel) {
 
 function renderGroup(group) {
   const node = document
-    .getElementById("tpl-onair-station")
+    .getElementById("tpl-directory-station")
     .content.firstElementChild.cloneNode(true);
   node.querySelector(".group-name").textContent = group.station.name;
   node.querySelector(".group-meta").textContent = [
@@ -114,28 +152,39 @@ function renderGroup(group) {
   return node;
 }
 
-function emptyMessage(total) {
+function emptyMessage(state, allCount) {
   if (!store.stationsLoaded) return "Loading stations…";
   if (store.stationsError) return `Could not load stations: ${store.stationsError}`;
   if (store.stations.length === 0) {
     return "The station catalog is empty. Use manual tuning below.";
   }
-  if (total === 0) {
-    return "No cataloged station is scheduled on air now. Use manual tuning below.";
-  }
-  return "No stations match the current filter.";
+  if (allCount > 0) return "No stations match the current filter.";
+  if (state === "on_air") return "No cataloged station is scheduled on air now.";
+  if (state === "up_next") return "Nothing scheduled in the next seven days.";
+  return "No unscheduled watch frequencies are cataloged.";
 }
 
-function render() {
-  const list = document.getElementById("onair-list");
-  const empty = document.getElementById("onair-empty");
-  const groups = onAirGroups();
+function renderSection(section) {
+  const list = document.getElementById(section.list);
+  const empty = document.getElementById(section.empty);
+  const groups = sectionGroups(section.state);
   const visible = groups.filter(matches);
   list.textContent = "";
   for (const group of visible) list.append(renderGroup(group));
-  const message = visible.length === 0 ? emptyMessage(groups.length) : "";
+  const message = visible.length === 0 ? emptyMessage(section.state, groups.length) : "";
   empty.hidden = message === "";
   empty.textContent = message;
+  if (section.count) {
+    const count = visible.reduce((total, group) => total + group.channels.length, 0);
+    document.getElementById(section.count).textContent = `(${count})`;
+  }
+  if (query && visible.length > 0 && section.disclosure) {
+    document.getElementById(section.disclosure).open = true;
+  }
+}
+
+function render() {
+  for (const section of SECTIONS) renderSection(section);
   renderedStations = store.stations;
   renderedLoaded = store.stationsLoaded;
   renderedError = store.stationsError;
@@ -144,7 +193,7 @@ function render() {
 function updateRadioState() {
   const connected = Boolean(store.radio && store.radio.connected);
   for (const row of document.querySelectorAll(
-    "#onair-list .frequency-row[data-frequency-hz]",
+    ".station-list .frequency-row[data-frequency-hz]",
   )) {
     const tuned = Boolean(
       connected &&
@@ -169,7 +218,6 @@ function onStoreUpdate() {
   ) {
     render();
   } else {
-    // One-second radio status frames must not rebuild focused controls.
     updateRadioState();
   }
 }
@@ -191,7 +239,8 @@ export function initStations() {
   });
   subscribe(onStoreUpdate);
   setInterval(() => {
-    if (store.sse === "open") {
+    const focusedDirectory = document.activeElement?.closest(".station-list");
+    if (store.sse === "open" && !focusedDirectory) {
       import("./state.js").then((mod) => mod.fetchStations());
     }
   }, 60000);

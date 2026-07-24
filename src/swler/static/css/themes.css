@@ -1,0 +1,87 @@
+/* SWLer color systems. Layout and component geometry stay in app.css. */
+
+html[data-theme="logbook"][data-mode="light"] {
+  --bg: #f2eee5;
+  --surface: #fbf8f0;
+  --surface-raised: #e7e0d3;
+  --line: #c5bcad;
+  --line-strong: #7e776e;
+  --amber: #925800;
+  --amber-ink: #fffaf0;
+  --text: #1b1d1b;
+  --muted: #5c625f;
+  --ok: #237533;
+  --warn: #795d00;
+  --err: #ad2924;
+  --tuned-bg: #92580010;
+}
+
+html[data-theme="blue-dial"][data-mode="dark"] {
+  --bg: #07141d;
+  --surface: #0d1c27;
+  --surface-raised: #142936;
+  --line: #294452;
+  --line-strong: #5b7888;
+  --amber: #68bff0;
+  --amber-ink: #04141f;
+  --text: #edf5f8;
+  --muted: #a4b9c4;
+  --ok: #76c96f;
+  --warn: #e4c25b;
+  --err: #ef7c78;
+  --tuned-bg: #68bff00d;
+}
+
+html[data-theme="blue-dial"][data-mode="light"] {
+  --bg: #edf4f7;
+  --surface: #f9fcfd;
+  --surface-raised: #dcebf1;
+  --line: #b9cdd6;
+  --line-strong: #6a8593;
+  --amber: #075f8c;
+  --amber-ink: #f7fcff;
+  --text: #12252f;
+  --muted: #506976;
+  --ok: #257236;
+  --warn: #765b00;
+  --err: #ac2d28;
+  --tuned-bg: #075f8c0c;
+}
+
+html[data-theme="archive"][data-mode="dark"] {
+  --bg: #15120e;
+  --surface: #1d1913;
+  --surface-raised: #272117;
+  --line: #4b4132;
+  --line-strong: #7f6f58;
+  --amber: #d89b4b;
+  --amber-ink: #201307;
+  --text: #f2e8d6;
+  --muted: #b9aa92;
+  --ok: #7fc075;
+  --warn: #dfbd5c;
+  --err: #ee7e73;
+  --tuned-bg: #d89b4b0d;
+}
+
+html[data-theme="archive"][data-mode="light"] {
+  --bg: #f3ecde;
+  --surface: #fff9ed;
+  --surface-raised: #e7dbc6;
+  --line: #c9bca5;
+  --line-strong: #806f59;
+  --amber: #8b4b13;
+  --amber-ink: #fffaf0;
+  --text: #2a2118;
+  --muted: #665a4a;
+  --ok: #39723b;
+  --warn: #765a00;
+  --err: #a93428;
+  --tuned-bg: #8b4b130d;
+}
+
+html[data-theme="archive"] h1,
+html[data-theme="archive"] h2,
+html[data-theme="archive"] h3 {
+  font-family: Georgia, "Times New Roman", serif;
+}

@@ -233,3 +233,31 @@ Concise notes from finished work so later cards don't re-solve the same things.
   surviving a merge as a redundant row.
 - **Infinite SSE streams need a bounded graceful-shutdown timeout.** Otherwise
   connected browsers can prevent a native service restart from completing.
+
+## v1.2
+
+- **Model capabilities beat generic Hamlib assumptions.** IC-7300 AGC maps
+  Fast/Medium/Slow to Hamlib 2/5/3, not a neat sequence. Probe/read the actual
+  model capabilities, then freeze the mapping in tests and the wire allowlist.
+- **JSON numbers do not preserve JavaScript's integer/float intent.** A range
+  endpoint serializes `0` and `1`, not `0.0` and `1.0`. The API accepts numeric
+  0/1 and coerces them to float while still rejecting booleans, strings, and
+  out-of-range values.
+- **Latest tune is a global generation, not an HTTP-request property.** A new
+  pending tune can publish `started` before the executing older tune publishes
+  `completed`. Clients must ignore terminal events from lower generations or
+  the pinned status lies.
+- **Full read-back snapshots can still race.** Concurrent writes to different
+  receiver fields can return full snapshots out of order. Apply only the
+  response's named changed field locally; ordered SSE/polling supplies the
+  complete authoritative state.
+- **A content version is not a schema version.** Bundled data can evolve
+  transactionally through `app_meta['content_version']` without a migration.
+  Blank-note backfills are safe; detached station subtrees, user data, hidden
+  state, and nonblank notes are hands-off.
+- **“Unknown” and “inactive” are different directory states.** No visible
+  schedule is a watch frequency. A real schedule with no occurrence inside the
+  seven-day horizon is inactive and should not be promoted to Watch.
+- **Theme preference has to run before CSS.** A tiny guarded head bootstrap
+  prevents a light/dark flash; the larger module can then handle settings,
+  system changes, and cross-tab storage events.

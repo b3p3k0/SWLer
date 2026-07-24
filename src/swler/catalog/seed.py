@@ -1,9 +1,11 @@
-"""First-run idempotent catalog seeding from bundled JSON resources.
+"""Idempotent catalog content upgrades from bundled JSON resources.
 
 No network is ever involved. Each station/channel/schedule is inserted by its
-source key, so an already-seeded (or partially-seeded) database converges
-without duplicates. The Priyom resource is optional: if the CC BY-NC-SA data
-file has been removed for redistribution, the rest of the catalog still seeds.
+source key, so a fresh, older, or partially-seeded database converges without
+duplicates. Existing identity fields and children are never rewritten; only
+empty station notes receive newly bundled explanatory copy. The Priyom
+resource is optional: if the CC BY-NC-SA data file has been removed for
+redistribution, the rest of the catalog still seeds.
 """
 
 from __future__ import annotations
@@ -20,20 +22,28 @@ from swler.catalog.repositories import (
     TagRepository,
 )
 
-_SEED_VERSION = "1"
+_LEGACY_SEED_VERSION = "1"
+_CONTENT_VERSION = 2
 _RESOURCES = (
     ("seed_eibi.json", "eibi", True),
-    ("seed_project.json", "user", True),
+    ("seed_hfu.json", "user", True),
     ("seed_priyom.json", "priyom", False),  # optional CC BY-NC-SA data
 )
 
 
 def apply_seed(conn: sqlite3.Connection) -> bool:
-    """Seed the catalog once. Returns True if seeding ran, False if already done."""
+    """Apply the current bundled content version transactionally.
+
+    ``seed_version`` is retained as the historical v1 first-run marker.
+    ``content_version`` advances independently without a schema migration.
+    """
     row = conn.execute(
-        "SELECT value FROM app_meta WHERE key = 'seed_version'"
+        "SELECT value FROM app_meta WHERE key = 'content_version'"
     ).fetchone()
-    if row is not None:
+    if (
+        row is not None
+        and _parse_content_version(str(row["value"])) >= _CONTENT_VERSION
+    ):
         return False
     with transaction(conn):
         for filename, source, required in _RESOURCES:
@@ -43,10 +53,25 @@ def apply_seed(conn: sqlite3.Connection) -> bool:
             for station in data["stations"]:
                 _seed_station(conn, station, source)
         conn.execute(
-            "INSERT INTO app_meta (key, value) VALUES ('seed_version', ?)",
-            (_SEED_VERSION,),
+            "INSERT OR IGNORE INTO app_meta (key, value) VALUES ('seed_version', ?)",
+            (_LEGACY_SEED_VERSION,),
+        )
+        conn.execute(
+            "INSERT INTO app_meta (key, value) VALUES ('content_version', ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (str(_CONTENT_VERSION),),
         )
     return True
+
+
+def _parse_content_version(value: str) -> int:
+    try:
+        version = int(value)
+    except ValueError as exc:
+        raise RuntimeError("invalid catalog content_version marker") from exc
+    if version < 0:
+        raise RuntimeError("invalid catalog content_version marker")
+    return version
 
 
 def _seed_station(conn: sqlite3.Connection, spec: dict[str, Any], source: str) -> None:
@@ -56,18 +81,34 @@ def _seed_station(conn: sqlite3.Connection, spec: dict[str, Any], source: str) -
     tags = TagRepository(conn)
 
     key = str(spec["key"])
+    bundled_notes = str(spec.get("notes", ""))
     existing = stations.get_by_source_key(source, key)
     if existing is None:
         now = utcnow_iso()
         cur = conn.execute(
             "INSERT INTO stations (name, country, source, source_key, source_url, "
-            "notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, '', ?, ?)",
-            (spec["name"], spec.get("country"), source, key, spec.get("source_url"),
-             now, now),
+            "notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                spec["name"],
+                spec.get("country"),
+                source,
+                key,
+                spec.get("source_url"),
+                bundled_notes,
+                now,
+                now,
+            ),
         )
         station_id = int(cur.lastrowid or 0)
     else:
         station_id = existing.id
+        if existing.detached:
+            return
+        if existing.notes == "" and bundled_notes:
+            conn.execute(
+                "UPDATE stations SET notes = ?, updated_at = ? WHERE id = ?",
+                (bundled_notes, utcnow_iso(), station_id),
+            )
     for tag_name in spec.get("tags", []):
         tag = tags.get_or_create(str(tag_name))
         tags.add_association(station_id, tag.id, source)

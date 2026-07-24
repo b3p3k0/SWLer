@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta, timezone
 import pytest
 
 from swler.catalog.models import DAILY_MASK, WEEKDAYS_MASK, Schedule
-from swler.catalog.schedule import is_active
+from swler.catalog.schedule import is_active, next_occurrence
 
 _MONDAY_BIT = 1 << 0
 _SUNDAY_BIT = 1 << 6
@@ -100,3 +100,86 @@ def test_cross_midnight_tail_at_valid_to():
     assert is_active(schedule, _at(2026, 7, 23, 0, 30))
     # A new airing starting 07-23 is past valid_to: inactive.
     assert not is_active(schedule, _at(2026, 7, 23, 23, 30))
+
+
+def test_next_occurrence_includes_now_and_horizon_boundary():
+    schedule = _schedule(start_min=600, end_min=660)
+    now = _at(2026, 7, 22, 10, 0)
+    assert next_occurrence(schedule, now, timedelta(0)) == now
+
+    sunday_only = _schedule(
+        days_mask=_SUNDAY_BIT,
+        start_min=600,
+        end_min=660,
+    )
+    monday = _at(2026, 7, 20, 10, 0)
+    boundary = _at(2026, 7, 26, 10, 0)
+    assert next_occurrence(sunday_only, monday, timedelta(days=6)) == boundary
+    assert next_occurrence(
+        sunday_only,
+        monday,
+        timedelta(days=6) - timedelta(microseconds=1),
+    ) is None
+
+
+def test_next_occurrence_weekday_and_default_seven_day_horizon():
+    monday_only = _schedule(
+        days_mask=_MONDAY_BIT,
+        start_min=720,
+        end_min=780,
+    )
+    friday = _at(2026, 7, 24, 12, 1)
+    assert next_occurrence(monday_only, friday) == _at(2026, 7, 27, 12, 0)
+
+    # Once Monday's start has passed, the next weekly start is still inside the
+    # inclusive seven-day default window.
+    monday_after_start = _at(2026, 7, 27, 12, 1)
+    assert next_occurrence(monday_only, monday_after_start) == _at(
+        2026, 8, 3, 12, 0
+    )
+
+
+def test_next_occurrence_cross_midnight_uses_start_day():
+    sunday = _schedule(days_mask=_SUNDAY_BIT, start_min=1380, end_min=60)
+    monday_tail = _at(2026, 7, 27, 0, 30)
+    assert is_active(sunday, monday_tail)
+    # The active tail belongs to the occurrence that started yesterday; the
+    # next start is the following Sunday, not the current time.
+    assert next_occurrence(sunday, monday_tail) == _at(2026, 8, 2, 23, 0)
+
+
+def test_next_occurrence_honors_inclusive_validity_dates():
+    future = _schedule(
+        start_min=480,
+        end_min=540,
+        valid_from="2026-07-25",
+        valid_to="2026-07-26",
+    )
+    assert next_occurrence(future, _at(2026, 7, 22, 12, 0)) == _at(
+        2026, 7, 25, 8, 0
+    )
+
+    expired = _schedule(
+        start_min=480,
+        end_min=540,
+        valid_to="2026-07-21",
+    )
+    assert next_occurrence(expired, _at(2026, 7, 22, 12, 0)) is None
+
+
+def test_next_occurrence_converts_to_utc_and_rejects_invalid_inputs():
+    schedule = _schedule(start_min=600, end_min=660)
+    plus2 = timezone(timedelta(hours=2))
+    assert next_occurrence(
+        schedule,
+        datetime(2026, 7, 22, 11, 0, tzinfo=plus2),
+    ) == _at(2026, 7, 22, 10, 0)
+
+    with pytest.raises(ValueError, match="timezone-aware"):
+        next_occurrence(schedule, datetime(2026, 7, 22, 10, 0))
+    with pytest.raises(ValueError, match="must not be negative"):
+        next_occurrence(
+            schedule,
+            _at(2026, 7, 22, 10, 0),
+            timedelta(microseconds=-1),
+        )

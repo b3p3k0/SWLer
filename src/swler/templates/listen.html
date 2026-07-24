@@ -4,7 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ app_name }}</title>
+<script>
+(() => {
+  const themes = new Set(["logbook", "blue-dial", "archive"]);
+  const appearances = new Set(["system", "light", "dark"]);
+  let theme = "logbook";
+  let appearance = "system";
+  try {
+    const savedTheme = localStorage.getItem("swler.theme");
+    const savedAppearance = localStorage.getItem("swler.appearance");
+    if (themes.has(savedTheme)) theme = savedTheme;
+    if (appearances.has(savedAppearance)) appearance = savedAppearance;
+  } catch {}
+  const mode = appearance === "system"
+    ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
+    : appearance;
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.appearance = appearance;
+  document.documentElement.dataset.mode = mode;
+})();
+</script>
 <link rel="stylesheet" href="/static/css/app.css">
+<link rel="stylesheet" href="/static/css/themes.css">
 <script type="module" src="/static/js/app.js"></script>
 </head>
 <body>
@@ -45,13 +66,79 @@
       <span id="volume-pct" aria-hidden="true">75%</span>
     </div>
   </section>
+  <section class="receiver-strip" aria-label="Receiver controls">
+    <div class="signal-control">
+      <span class="control-label">Signal</span>
+      <div id="signal-meter" class="signal-meter" role="meter"
+           aria-label="Received signal strength" aria-valuemin="-54"
+           aria-valuemax="60" aria-valuenow="-54" aria-valuetext="Unavailable">
+        <span id="signal-fill"></span>
+      </div>
+      <output id="signal-label">—</output>
+      <strong id="signal-ovf" class="signal-ovf" hidden>OVF</strong>
+    </div>
+    <label class="compact-control" for="filter-width">
+      <span>Filter</span>
+      <select id="filter-width" disabled>
+        <option value="narrow">Narrow</option>
+        <option value="normal" selected>Normal</option>
+        <option value="wide">Wide</option>
+      </select>
+    </label>
+    <label class="compact-control range-control" for="rf-gain">
+      <span>RF gain</span>
+      <input id="rf-gain" type="range" min="0" max="100" value="100" disabled>
+      <output id="rf-gain-value">—</output>
+    </label>
+    <details class="receiver-more" id="receiver-details">
+      <summary>Receiver</summary>
+      <div class="receiver-grid">
+        <label class="compact-control range-control" for="squelch">
+          <span>Squelch</span>
+          <input id="squelch" type="range" min="0" max="100" value="0" disabled>
+          <output id="squelch-value">—</output>
+        </label>
+        <label class="compact-control" for="agc">
+          <span>AGC</span>
+          <select id="agc" disabled>
+            <option value="fast">Fast</option>
+            <option value="medium">Medium</option>
+            <option value="slow">Slow</option>
+          </select>
+        </label>
+        <label class="compact-control" for="preamp">
+          <span>Preamp</span>
+          <select id="preamp" disabled>
+            <option value="off">Off</option>
+            <option value="p1">P1</option>
+            <option value="p2">P2</option>
+          </select>
+        </label>
+        <label class="compact-control" for="attenuator">
+          <span>Attenuator</span>
+          <select id="attenuator" disabled>
+            <option value="0">Off</option>
+            <option value="20">20 dB</option>
+          </select>
+        </label>
+        <label class="toggle-control"><input id="noise-reduction" type="checkbox"
+          aria-label="Noise reduction" disabled> NR</label>
+        <label class="toggle-control"><input id="noise-blanker" type="checkbox"
+          aria-label="Noise blanker" disabled> NB</label>
+        <label class="toggle-control"><input id="auto-notch" type="checkbox"
+          aria-label="Automatic notch filter" disabled> ANF</label>
+      </div>
+    </details>
+    <p id="receiver-status" class="feedback receiver-feedback"
+       role="status" aria-live="polite"></p>
+  </section>
 </div>
 
 <main id="main">
   <section id="view-listen" class="view" aria-label="Listen">
-    <section class="directory" aria-labelledby="onair-title">
+    <section class="directory" aria-labelledby="directory-title">
       <div class="section-head">
-        <h2 id="onair-title">On air now</h2>
+        <h2 id="directory-title">Listen</h2>
         <label class="search-field">
           <span class="visually-hidden">Search stations or frequencies</span>
           <span aria-hidden="true">⌕</span>
@@ -65,17 +152,21 @@
         <button class="chip" data-tag="{{ tag }}" aria-pressed="false">{{ tag }}</button>
         {% endfor %}
       </div>
-      <div class="directory-columns" aria-hidden="true">
-        <span>Station</span>
-        <span>Frequency</span>
-        <span>Mode</span>
-        <span>Site / service</span>
-        <span>Schedule (UTC)</span>
-        <span>Status</span>
-        <span></span>
-      </div>
-      <div id="onair-list" class="onair-list"></div>
-      <p id="onair-empty" class="empty" hidden></p>
+      <section class="directory-section" aria-labelledby="onair-title">
+        <h3 id="onair-title" class="directory-title">On air now</h3>
+        <div id="onair-list" class="station-list"></div>
+        <p id="onair-empty" class="empty" hidden></p>
+      </section>
+      <details id="up-next-section" class="directory-section directory-disclosure">
+        <summary><span>Up next</span><span id="up-next-count" class="section-count"></span></summary>
+        <div id="up-next-list" class="station-list"></div>
+        <p id="up-next-empty" class="empty" hidden></p>
+      </details>
+      <details id="watch-section" class="directory-section directory-disclosure">
+        <summary><span>Watch frequencies</span><span id="watch-count" class="section-count"></span></summary>
+        <div id="watch-list" class="station-list"></div>
+        <p id="watch-empty" class="empty" hidden></p>
+      </details>
     </section>
 
     <details class="manual" id="manual-details" open>
@@ -95,6 +186,13 @@
         </div>
         <button type="submit" id="btn-tune" class="primary-action">Tune</button>
       </form>
+      <div class="nudge-controls" role="group" aria-label="Nudge current frequency">
+        <span>Step</span>
+        <button type="button" class="secondary-action nudge" data-step="-5000">−5 kHz</button>
+        <button type="button" class="secondary-action nudge" data-step="-1000">−1 kHz</button>
+        <button type="button" class="secondary-action nudge" data-step="1000">+1 kHz</button>
+        <button type="button" class="secondary-action nudge" data-step="5000">+5 kHz</button>
+      </div>
       <p id="tune-status" class="feedback" role="status" aria-live="polite"></p>
     </details>
   </section>
@@ -147,8 +245,29 @@
     </dl>
     <p class="placeholder">
       Server settings are read from the configuration file on the host; there
-      is nothing to edit here yet.
+      are no public-access or radio-output settings in this interface.
     </p>
+
+    <section class="appearance-settings" aria-labelledby="appearance-title">
+      <h3 id="appearance-title">Appearance</h3>
+      <div class="appearance-fields">
+        <label>Theme
+          <select id="theme-select">
+            <option value="logbook">Logbook</option>
+            <option value="blue-dial">Blue Dial</option>
+            <option value="archive">Archive</option>
+          </select>
+        </label>
+        <label>Mode
+          <select id="appearance-select">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+      </div>
+      <p class="sources-attribution">Saved in this browser only.</p>
+    </section>
 
     <section class="catalog-sources" aria-labelledby="sources-title">
       <h3 id="sources-title">Catalog sources</h3>
@@ -172,7 +291,7 @@
   <a href="#settings" data-tab="settings">Settings</a>
 </nav>
 
-<template id="tpl-onair-station">
+<template id="tpl-directory-station">
   <section class="onair-station">
     <header class="station-group-head">
       <h3 class="group-name"></h3>
@@ -186,7 +305,7 @@
             <th scope="col">Mode</th>
             <th scope="col">Site / service</th>
             <th scope="col">Schedule (UTC)</th>
-            <th scope="col">Status</th>
+            <th scope="col">When</th>
             <th scope="col"><span class="visually-hidden">Action</span></th>
           </tr>
         </thead>
@@ -202,7 +321,7 @@
     <td class="frequency-mode"></td>
     <td class="frequency-label"></td>
     <td class="frequency-schedule"></td>
-    <td class="frequency-state"><span class="status-dot"></span> On air</td>
+    <td class="frequency-state"><span class="status-dot"></span><span class="state-label"></span></td>
     <td class="frequency-action">
       <button type="button" class="channel-tune">Tune</button>
     </td>
