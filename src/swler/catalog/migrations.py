@@ -143,9 +143,45 @@ def _apply_v2(conn: sqlite3.Connection) -> None:
     )
 
 
+def _apply_v3(conn: sqlite3.Connection) -> None:
+    """v1.3: server-shared named scan sets with explicit ordered channels."""
+    conn.execute(
+        """
+        CREATE TABLE scan_sets (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL COLLATE NOCASE UNIQUE
+                CHECK (length(trim(name)) BETWEEN 1 AND 80),
+            dwell_seconds INTEGER NOT NULL DEFAULT 15
+                CHECK (dwell_seconds BETWEEN 15 AND 60),
+            loop INTEGER NOT NULL DEFAULT 1 CHECK (loop IN (0, 1)),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE scan_set_channels (
+            scan_set_id INTEGER NOT NULL
+                REFERENCES scan_sets (id) ON DELETE CASCADE,
+            channel_id INTEGER NOT NULL
+                REFERENCES channels (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL CHECK (position >= 0),
+            PRIMARY KEY (scan_set_id, channel_id),
+            UNIQUE (scan_set_id, position)
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX ix_scan_set_channels_channel "
+        "ON scan_set_channels (channel_id)"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, _apply_v1),
     Migration(2, _apply_v2),
+    Migration(3, _apply_v3),
 )
 
 

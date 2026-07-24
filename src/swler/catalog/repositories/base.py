@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from swler.catalog.models import Channel, Schedule, Station, SyncRun, Tag
+from swler.catalog.models import Channel, ScanSet, Schedule, Station, SyncRun, Tag
 
 
 class Repository:
@@ -77,4 +77,15 @@ def to_sync_run(row: sqlite3.Row) -> SyncRun:
         hidden=int(row["hidden"]),
         skipped=int(row["skipped"]),
         message=str(row["message"]),
+    )
+
+
+def to_scan_set(row: sqlite3.Row) -> ScanSet:
+    return ScanSet(
+        id=int(row["id"]),
+        name=str(row["name"]),
+        dwell_seconds=int(row["dwell_seconds"]),
+        loop=bool(row["loop"]),
+        created_at=str(row["created_at"]),
+        updated_at=str(row["updated_at"]),
     )

@@ -14,6 +14,13 @@ from swler.catalog.migrations import (
 
 def test_fresh_init_at_latest_version(conn):
     assert current_version(conn) == migrations.MIGRATIONS[-1].version
+    tables = {
+        str(row[0])
+        for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        ).fetchall()
+    }
+    assert {"scan_sets", "scan_set_channels"} <= tables
 
 
 def test_backup_before_migration(db, monkeypatch):

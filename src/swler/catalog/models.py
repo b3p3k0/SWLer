@@ -112,3 +112,20 @@ class SyncRun:
     hidden: int
     skipped: int
     message: str
+
+
+@dataclass(frozen=True, slots=True)
+class ScanSet:
+    id: int
+    name: str
+    dwell_seconds: int
+    loop: bool
+    created_at: str
+    updated_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class ScanSetChannel:
+    scan_set_id: int
+    channel_id: int
+    position: int

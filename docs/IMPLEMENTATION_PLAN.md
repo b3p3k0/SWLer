@@ -685,7 +685,7 @@ pixel specifications.
 - S-meter data remains informational. v1.3 does not auto-hold on strength,
   squelch, voice detection, or DCD.
 
-### Card 1 — Scan-set schema and repositories
+### Card 1 — Scan-set schema and repositories — COMPLETE
 
 Add schema migration 3, with the existing backup-before-upgrade and
 one-migration-per-transaction guarantees:
@@ -714,6 +714,10 @@ Acceptance: empty-DB migration, populated-DB backup, rollback on injected
 failure, restart persistence, case-insensitive duplicate rejection, order
 replacement, channel-delete cascade, hidden/reference behavior, and no changes
 to station/source preservation rules.
+
+Validation: 385 tests pass; Ruff and strict mypy are clean. Migration 3,
+repository validation, atomic replacement, cascade behavior, and direct
+database constraints have dedicated coverage.
 
 ### Card 2 — Shared scan service and queue construction
 
