@@ -53,6 +53,16 @@ def test_listen_page_shell(app_client):
     assert 'id="watch-list"' in body
     assert 'id="signal-meter"' in body
     assert 'id="receiver-details"' in body
+    assert 'id="scan-run"' in body
+    assert 'id="scan-launch"' in body
+    assert 'id="scan-source"' in body
+    assert 'id="scan-start"' in body
+    assert 'id="scan-sets-view"' in body
+    assert 'id="scan-set-list"' in body
+    assert 'id="scan-library-list"' in body
+    assert 'id="scan-queue-list"' in body
+    assert 'data-scan-action="pause"' in body
+    assert 'data-scan-action="stop"' in body
     for control in (
         "filter-width",
         "rf-gain",
@@ -133,7 +143,7 @@ def test_static_assets_served(app_client):
     assert "text/css" in themes.headers["content-type"]
     for name in (
         "app", "state", "radio", "audio", "stations", "manage",
-        "station_form", "sources", "receiver", "theme",
+        "station_form", "sources", "receiver", "theme", "scan",
     ):
         js = client.get(f"/static/js/{name}.js")
         assert js.status_code == 200, name
@@ -274,3 +284,25 @@ def test_static_source_assertions(app_client):
     assert '!desiredListening && playbackPhase === "stopped"' in audio_js
     for event_name in ("playing", "waiting", "stalled"):
         assert f'"{event_name}"' in audio_js
+    scan_js = client.get("/static/js/scan.js").text
+    assert 'request("/api/scan/start"' in scan_js
+    assert 'fetch("/api/scan/control"' not in scan_js  # shared request helper
+    assert 'request("/api/scan/control"' in scan_js
+    assert "ensureListening();" in scan_js
+    assert "replace_active" in scan_js
+    assert "phase_ends_at" in scan_js
+    assert "no_listeners" in scan_js
+    assert "Round-robin" not in scan_js  # text lives in semantic HTML
+    assert "roundRobinDraft" in scan_js
+    assert 'method: "DELETE"' in scan_js
+    assert "draggable = true" in scan_js
+    for key in (
+        "swler.scan.dwell",
+        "swler.scan.loop",
+        "swler.scan.include_watch",
+    ):
+        assert key in scan_js
+    state_js = client.get("/static/js/state.js").text
+    assert 'source.addEventListener("scan"' in state_js
+    assert "incoming.run_id < store.scan.run_id" in state_js
+    assert "fetchScanSets" in state_js

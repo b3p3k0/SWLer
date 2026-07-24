@@ -1,0 +1,639 @@
+// Shared catalog-audition controls and the server-persistent Scan Set builder.
+
+import { ensureListening } from "./audio.js";
+import { passbandForMode } from "./receiver.js";
+import { getListenFilters, quickScanChannels } from "./stations.js";
+import { fetchScanSets, store, subscribe, update } from "./state.js";
+import { formatMHz } from "./radio.js";
+
+const $ = (id) => document.getElementById(id);
+const MODES = ["AM", "USB", "LSB", "CW"];
+const PREFS = {
+  dwell: "swler.scan.dwell",
+  loop: "swler.scan.loop",
+  watch: "swler.scan.include_watch",
+};
+
+let selectedSetId = null;
+let creatingSet = false;
+let draftChannelIds = [];
+let libraryQuery = "";
+let setQuery = "";
+let draggedIndex = null;
+let renderedSets = null;
+let renderedStations = null;
+
+function textElement(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+function safeLocalGet(key, fallback) {
+  try {
+    return localStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function safeLocalSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* Preferences are optional. */
+  }
+}
+
+function setFeedback(id, message, kind = "") {
+  const node = $(id);
+  node.className = `feedback ${kind}`.trim();
+  node.textContent = message;
+}
+
+function currentSet() {
+  return store.scanSets.find((item) => item.id === selectedSetId) ?? null;
+}
+
+function channelById(id) {
+  for (const station of store.stations) {
+    const channel = station.channels.find((entry) => entry.id === id);
+    if (channel) return { station, channel };
+  }
+  return null;
+}
+
+function passbands() {
+  return Object.fromEntries(MODES.map((mode) => [mode, passbandForMode(mode)]));
+}
+
+function sourcePayload() {
+  const value = $("scan-source").value;
+  if (value === "quick") {
+    const filters = getListenFilters();
+    return {
+      kind: "quick",
+      q: filters.q,
+      tag: filters.tag || null,
+      include_watch: $("scan-include-watch").checked,
+    };
+  }
+  return { kind: "set", scan_set_id: Number(value) };
+}
+
+async function request(url, options) {
+  const response = await fetch(url, options);
+  let body = {};
+  try {
+    body = await response.json();
+  } catch {
+    /* 204 has no body. */
+  }
+  if (!response.ok) throw new Error(body.detail ?? `HTTP ${response.status}`);
+  return body;
+}
+
+async function startScan(source, dwell, loop, statusId) {
+  if (!store.radio?.connected) {
+    setFeedback(statusId, "Connect the radio before starting a scan.", "err");
+    return;
+  }
+  const replaceActive = store.scan?.state && store.scan.state !== "idle";
+  if (
+    replaceActive &&
+    !window.confirm("A scan is already active. Replace it with this queue?")
+  ) {
+    return;
+  }
+  ensureListening();
+  setFeedback(statusId, "Starting scan…");
+  try {
+    const state = await request("/api/scan/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source,
+        dwell_seconds: Number(dwell),
+        loop,
+        replace_active: Boolean(replaceActive),
+        passbands: passbands(),
+      }),
+    });
+    acceptScanResponse(state);
+    setFeedback(statusId, "");
+    renderRun();
+  } catch (error) {
+    setFeedback(statusId, `Could not start scan: ${error.message}`, "err");
+  }
+}
+
+async function control(action) {
+  try {
+    const state = await request("/api/scan/control", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    acceptScanResponse(state);
+    renderRun();
+  } catch (error) {
+    $("scan-message").textContent = `Scan control failed: ${error.message}`;
+  }
+}
+
+function acceptScanResponse(state) {
+  if (
+    store.sse !== "open" ||
+    !store.scan ||
+    state.run_id > store.scan.run_id
+  ) {
+    update({ scan: state });
+  }
+}
+
+function runLabel(state) {
+  return {
+    starting: "STARTING",
+    tuning: "TUNING…",
+    settling: "SETTLING…",
+    dwelling: "SCANNING",
+    paused: "PAUSED",
+    error: "ERROR",
+  }[state] ?? state.toUpperCase();
+}
+
+function pauseMessage(scan) {
+  return {
+    user: "Held on this station",
+    manual_tune: "Paused by manual tuning",
+    external_tune: "Paused because the radio was tuned elsewhere",
+    radio_disconnected: "Radio disconnected — scan paused",
+    radio_error: "Radio error — scan paused",
+    readback_mismatch: "Radio read-back differed — scan paused",
+    no_listeners: "No listeners — scan paused",
+  }[scan.pause_reason] ?? (scan.error || "");
+}
+
+function renderRun() {
+  const scan = store.scan;
+  const panel = $("scan-run");
+  const active = scan && scan.state !== "idle";
+  panel.hidden = !active;
+  if (!active) return;
+  $("scan-phase").textContent = runLabel(scan.state);
+  $("scan-position").textContent = scan.index == null
+    ? ""
+    : `${scan.index + 1} of ${scan.queue_length}`;
+  $("scan-current").textContent = scan.current
+    ? `${scan.current.station_name} · ${
+      formatMHz(scan.current.frequency_hz)
+    } ${scan.current.mode}`
+    : "";
+  $("scan-next").textContent = scan.next
+    ? `Next: ${scan.next.station_name} · ${formatMHz(scan.next.frequency_hz)}`
+    : "End of queue";
+  $("scan-message").textContent = scan.state === "paused"
+    ? pauseMessage(scan)
+    : "";
+  const pause = $("scan-pause");
+  const paused = scan.state === "paused";
+  pause.textContent = paused ? "▶ Resume" : "Pause";
+  pause.dataset.scanAction = paused ? "resume" : "pause";
+  updateProgress();
+}
+
+function updateProgress() {
+  const scan = store.scan;
+  if (scan?.state === "paused") return;
+  let ratio = 0;
+  if (
+    scan?.state === "dwelling" &&
+    scan.phase_started_at &&
+    scan.phase_ends_at
+  ) {
+    const start = Date.parse(scan.phase_started_at);
+    const end = Date.parse(scan.phase_ends_at);
+    ratio = Math.max(0, Math.min(1, (Date.now() - start) / (end - start)));
+  }
+  $("scan-progress-fill").style.width = `${ratio * 100}%`;
+}
+
+function updateLaunch() {
+  const quick = $("scan-source").value === "quick";
+  $("scan-watch-label").hidden = !quick;
+  let count = 0;
+  let summary = "Saved set";
+  if (quick) {
+    const includeWatch = $("scan-include-watch").checked;
+    count = quickScanChannels(includeWatch).length;
+    const filters = getListenFilters();
+    summary = filters.tag || "On air now";
+    if (includeWatch) summary += " + Watch";
+  } else {
+    const set = store.scanSets.find(
+      (item) => item.id === Number($("scan-source").value),
+    );
+    count = set?.channel_ids.filter((id) => channelById(id)).length ?? 0;
+    summary = set?.name ?? "Saved set";
+  }
+  $("scan-preview-count").textContent = `${count} channel${
+    count === 1 ? "" : "s"
+  }`;
+  $("scan-launch-summary").textContent = summary;
+  $("scan-start").disabled = count === 0 || !store.radio?.connected;
+}
+
+function renderSourceOptions() {
+  const select = $("scan-source");
+  const previous = select.value;
+  select.textContent = "";
+  const quick = document.createElement("option");
+  quick.value = "quick";
+  quick.textContent = "Quick Scan";
+  select.append(quick);
+  for (const item of store.scanSets) {
+    const option = document.createElement("option");
+    option.value = String(item.id);
+    option.textContent = item.name;
+    select.append(option);
+  }
+  if ([...select.options].some((option) => option.value === previous)) {
+    select.value = previous;
+  }
+}
+
+function openBuilder() {
+  $("listen-main-view").hidden = true;
+  $("scan-sets-view").hidden = false;
+  if (!selectedSetId && store.scanSets.length && !creatingSet) {
+    loadSet(store.scanSets[0].id);
+  } else if (!store.scanSets.length && !creatingSet) {
+    newSet();
+  } else {
+    renderBuilder();
+  }
+  $("scan-sets-title").focus?.();
+}
+
+function closeBuilder() {
+  $("scan-sets-view").hidden = true;
+  $("listen-main-view").hidden = false;
+}
+
+function loadSet(id) {
+  const item = store.scanSets.find((entry) => entry.id === id);
+  if (!item) return;
+  selectedSetId = id;
+  creatingSet = false;
+  draftChannelIds = [...item.channel_ids];
+  $("scan-set-name").value = item.name;
+  $("scan-set-dwell").value = String(item.dwell_seconds);
+  $("scan-set-loop").checked = item.loop;
+  renderBuilder();
+}
+
+function newSet() {
+  selectedSetId = null;
+  creatingSet = true;
+  draftChannelIds = [];
+  $("scan-set-name").value = "New scan set";
+  $("scan-set-dwell").value = "15";
+  $("scan-set-loop").checked = true;
+  renderBuilder();
+  $("scan-set-name").select();
+}
+
+function renderSetIndex() {
+  const list = $("scan-set-list");
+  list.textContent = "";
+  const needle = setQuery.toLowerCase();
+  for (const item of store.scanSets) {
+    if (needle && !item.name.toLowerCase().includes(needle)) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "scan-set-row";
+    button.setAttribute("aria-current", String(item.id === selectedSetId));
+    button.append(
+      textElement("strong", "", item.name),
+      textElement(
+        "span",
+        "",
+        `${item.channel_count} channel${item.channel_count === 1 ? "" : "s"}`,
+      ),
+    );
+    button.addEventListener("click", () => loadSet(item.id));
+    list.append(button);
+  }
+}
+
+function stationMatchesLibrary(station) {
+  if (!libraryQuery) return true;
+  const haystack = [
+    station.name,
+    station.country ?? "",
+    ...station.tags,
+    ...station.channels.flatMap((channel) => [
+      channel.label ?? "",
+      formatMHz(channel.frequency_hz),
+    ]),
+  ].join(" ").toLowerCase();
+  return haystack.includes(libraryQuery.toLowerCase());
+}
+
+function toggleDraft(channelId, checked) {
+  if (checked && !draftChannelIds.includes(channelId)) {
+    draftChannelIds.push(channelId);
+  } else if (!checked) {
+    draftChannelIds = draftChannelIds.filter((id) => id !== channelId);
+  }
+  renderLibrary();
+  renderQueue();
+}
+
+function renderLibrary() {
+  const list = $("scan-library-list");
+  list.textContent = "";
+  for (const station of store.stations.filter(stationMatchesLibrary)) {
+    const details = document.createElement("details");
+    details.className = "scan-library-station";
+    const summary = document.createElement("summary");
+    const selectedCount = station.channels.filter((channel) =>
+      draftChannelIds.includes(channel.id)
+    ).length;
+    summary.append(
+      textElement("strong", "", station.name),
+      textElement("span", "", `${selectedCount} of ${station.channels.length}`),
+    );
+    details.append(summary);
+    const channels = textElement("div", "scan-library-channels", "");
+    for (const channel of station.channels) {
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = draftChannelIds.includes(channel.id);
+      checkbox.addEventListener(
+        "change",
+        () => toggleDraft(channel.id, checkbox.checked),
+      );
+      label.append(
+        checkbox,
+        textElement("span", "", formatMHz(channel.frequency_hz)),
+        textElement("small", "", `${channel.mode} · ${channel.label ?? ""}`),
+      );
+      channels.append(label);
+    }
+    details.append(channels);
+    list.append(details);
+  }
+}
+
+function moveQueue(index, delta) {
+  const target = index + delta;
+  if (target < 0 || target >= draftChannelIds.length) return;
+  [draftChannelIds[index], draftChannelIds[target]] = [
+    draftChannelIds[target],
+    draftChannelIds[index],
+  ];
+  renderQueue();
+}
+
+function renderQueue() {
+  const list = $("scan-queue-list");
+  list.textContent = "";
+  $("scan-queue-count").textContent = String(draftChannelIds.length);
+  draftChannelIds.forEach((channelId, index) => {
+    const resolved = channelById(channelId);
+    const stationName = resolved?.station.name ??
+      "Hidden or unavailable channel";
+    const row = document.createElement("li");
+    if (!resolved) row.className = "queue-unavailable";
+    row.draggable = true;
+    row.dataset.index = String(index);
+    row.append(
+      textElement("span", "queue-handle", "⠿"),
+      textElement("span", "queue-position", String(index + 1)),
+      textElement("strong", "queue-station", stationName),
+      textElement(
+        "span",
+        "queue-frequency",
+        resolved
+          ? formatMHz(resolved.channel.frequency_hz)
+          : `Channel ${channelId}`,
+      ),
+      textElement("span", "queue-mode", resolved?.channel.mode ?? "Skipped"),
+    );
+    const up = textElement("button", "icon-action queue-up", "↑");
+    up.type = "button";
+    up.setAttribute("aria-label", `Move ${stationName} earlier`);
+    up.disabled = index === 0;
+    up.addEventListener("click", () => moveQueue(index, -1));
+    const down = textElement("button", "icon-action queue-down", "↓");
+    down.type = "button";
+    down.setAttribute("aria-label", `Move ${stationName} later`);
+    down.disabled = index === draftChannelIds.length - 1;
+    down.addEventListener("click", () => moveQueue(index, 1));
+    const remove = textElement("button", "icon-action", "×");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Remove ${stationName}`);
+    remove.addEventListener("click", () => toggleDraft(channelId, false));
+    row.append(up, down, remove);
+    row.addEventListener("dragstart", () => {
+      draggedIndex = index;
+    });
+    row.addEventListener("dragover", (event) => event.preventDefault());
+    row.addEventListener("drop", (event) => {
+      event.preventDefault();
+      if (draggedIndex == null || draggedIndex === index) return;
+      const [moved] = draftChannelIds.splice(draggedIndex, 1);
+      draftChannelIds.splice(index, 0, moved);
+      draggedIndex = null;
+      renderQueue();
+    });
+    list.append(row);
+  });
+  $("scan-set-start").disabled = draftChannelIds.length === 0;
+}
+
+function roundRobinDraft() {
+  const groups = new Map();
+  const unavailable = [];
+  for (const channelId of draftChannelIds) {
+    const resolved = channelById(channelId);
+    if (!resolved) {
+      unavailable.push(channelId);
+      continue;
+    }
+    if (!groups.has(resolved.station.id)) groups.set(resolved.station.id, []);
+    groups.get(resolved.station.id).push(resolved);
+  }
+  const queues = [...groups.values()]
+    .sort((a, b) => a[0].station.name.localeCompare(b[0].station.name))
+    .map((group) =>
+      group.sort(
+        (a, b) => a.channel.frequency_hz - b.channel.frequency_hz,
+      )
+    );
+  const result = [];
+  while (queues.some((queue) => queue.length)) {
+    for (const queue of queues) {
+      const next = queue.shift();
+      if (next) result.push(next.channel.id);
+    }
+  }
+  draftChannelIds = [...result, ...unavailable];
+  renderQueue();
+}
+
+function renderBuilder() {
+  renderSetIndex();
+  renderLibrary();
+  renderQueue();
+  $("scan-set-delete").hidden = !selectedSetId;
+}
+
+async function saveSet() {
+  const payload = {
+    name: $("scan-set-name").value.trim(),
+    dwell_seconds: Number($("scan-set-dwell").value),
+    loop: $("scan-set-loop").checked,
+    channel_ids: draftChannelIds,
+  };
+  const url = selectedSetId
+    ? `/api/scan-sets/${selectedSetId}`
+    : "/api/scan-sets";
+  try {
+    const item = await request(url, {
+      method: selectedSetId ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    selectedSetId = item.id;
+    creatingSet = false;
+    await fetchScanSets();
+    setFeedback("scan-set-status", "Scan set saved.", "ok");
+    return item;
+  } catch (error) {
+    setFeedback(
+      "scan-set-status",
+      `Could not save set: ${error.message}`,
+      "err",
+    );
+    return null;
+  }
+}
+
+async function deleteSet() {
+  const item = currentSet();
+  if (!item || !window.confirm(`Delete scan set “${item.name}”?`)) return;
+  try {
+    await request(`/api/scan-sets/${item.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    selectedSetId = null;
+    creatingSet = false;
+    await fetchScanSets();
+    if (store.scanSets.length) loadSet(store.scanSets[0].id);
+    else newSet();
+    setFeedback("scan-set-status", "Scan set deleted.", "ok");
+  } catch (error) {
+    setFeedback(
+      "scan-set-status",
+      `Could not delete set: ${error.message}`,
+      "err",
+    );
+  }
+}
+
+function onStoreUpdate() {
+  renderRun();
+  updateLaunch();
+  if (renderedSets !== store.scanSets) {
+    renderedSets = store.scanSets;
+    renderSourceOptions();
+    if (
+      selectedSetId &&
+      !store.scanSets.some((item) => item.id === selectedSetId)
+    ) {
+      selectedSetId = null;
+    }
+    renderBuilder();
+  }
+  if (renderedStations !== store.stations) {
+    renderedStations = store.stations;
+    renderBuilder();
+  }
+}
+
+export function initScan() {
+  $("scan-dwell").value = safeLocalGet(PREFS.dwell, "15");
+  $("scan-loop").checked = safeLocalGet(PREFS.loop, "true") !== "false";
+  $("scan-include-watch").checked =
+    safeLocalGet(PREFS.watch, "false") === "true";
+  $("scan-source").addEventListener("change", () => {
+    const selected = store.scanSets.find(
+      (item) => item.id === Number($("scan-source").value),
+    );
+    if (selected) {
+      $("scan-dwell").value = String(selected.dwell_seconds);
+      $("scan-loop").checked = selected.loop;
+    }
+    updateLaunch();
+  });
+  $("scan-dwell").addEventListener("change", () => {
+    safeLocalSet(PREFS.dwell, $("scan-dwell").value);
+  });
+  $("scan-loop").addEventListener("change", () => {
+    safeLocalSet(PREFS.loop, String($("scan-loop").checked));
+  });
+  $("scan-include-watch").addEventListener("change", () => {
+    safeLocalSet(PREFS.watch, String($("scan-include-watch").checked));
+    updateLaunch();
+  });
+  $("scan-start").addEventListener("click", () =>
+    startScan(
+      sourcePayload(),
+      $("scan-dwell").value,
+      $("scan-loop").checked,
+      "scan-launch-status",
+    ));
+  for (const button of document.querySelectorAll("[data-scan-action]")) {
+    button.addEventListener("click", () => control(button.dataset.scanAction));
+  }
+  $("scan-manage").addEventListener("click", openBuilder);
+  $("scan-sets-back").addEventListener("click", closeBuilder);
+  $("scan-set-new").addEventListener("click", newSet);
+  $("scan-set-search").addEventListener("input", (event) => {
+    setQuery = event.target.value.trim();
+    renderSetIndex();
+  });
+  $("scan-library-search").addEventListener("input", (event) => {
+    libraryQuery = event.target.value.trim();
+    renderLibrary();
+  });
+  $("scan-set-save").addEventListener("click", saveSet);
+  $("scan-set-delete").addEventListener("click", deleteSet);
+  $("scan-clear").addEventListener("click", () => {
+    draftChannelIds = [];
+    renderBuilder();
+  });
+  $("scan-round-robin").addEventListener("click", roundRobinDraft);
+  $("scan-set-start").addEventListener("click", async () => {
+    const item = await saveSet();
+    if (!item) return;
+    startScan(
+      { kind: "set", scan_set_id: item.id },
+      $("scan-set-dwell").value,
+      $("scan-set-loop").checked,
+      "scan-set-status",
+    );
+  });
+  window.addEventListener("swler:listen-filter", updateLaunch);
+  subscribe(onStoreUpdate);
+  setInterval(updateProgress, 250);
+  fetchScanSets();
+  renderRun();
+  updateLaunch();
+}

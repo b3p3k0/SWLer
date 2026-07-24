@@ -70,6 +70,12 @@ function start() {
   });
 }
 
+export function ensureListening() {
+  if (desiredListening) return;
+  desiredListening = true;
+  start();
+}
+
 function stop() {
   desiredListening = false;
   playbackPhase = "stopped";

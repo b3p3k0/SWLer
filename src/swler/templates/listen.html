@@ -132,10 +132,53 @@
     <p id="receiver-status" class="feedback receiver-feedback"
        role="status" aria-live="polite"></p>
   </section>
+  <section id="scan-run" class="scan-run" aria-label="Scan controls" hidden>
+    <div class="scan-run-summary">
+      <strong id="scan-phase">SCANNING</strong>
+      <span id="scan-position">0 of 0</span>
+      <span id="scan-current"></span>
+      <span id="scan-next"></span>
+    </div>
+    <div class="scan-progress" aria-hidden="true"><span id="scan-progress-fill"></span></div>
+    <div class="scan-run-actions" role="group" aria-label="Control scan">
+      <button type="button" class="secondary-action" data-scan-action="previous">◀ Previous</button>
+      <button type="button" id="scan-pause" class="secondary-action" data-scan-action="pause">Pause</button>
+      <button type="button" class="secondary-action" data-scan-action="next">Next ▶</button>
+      <button type="button" class="channel-tune" data-scan-action="stop">■ Stop scan</button>
+    </div>
+    <p id="scan-message" class="scan-message" role="status" aria-live="polite"></p>
+  </section>
 </div>
 
 <main id="main">
   <section id="view-listen" class="view" aria-label="Listen">
+    <div id="listen-main-view">
+    <details class="scan-launch" id="scan-launch">
+      <summary>
+        <span><strong>Scan</strong> <span id="scan-launch-summary">On air now</span></span>
+        <span id="scan-preview-count">0 channels</span>
+      </summary>
+      <div class="scan-launch-grid">
+        <label>Source
+          <select id="scan-source"><option value="quick">Quick Scan</option></select>
+        </label>
+        <label id="scan-watch-label" class="check-label">
+          <input id="scan-include-watch" type="checkbox"> Include Watch
+        </label>
+        <label>Dwell
+          <select id="scan-dwell">
+            <option value="15">15 sec</option>
+            <option value="30">30 sec</option>
+            <option value="45">45 sec</option>
+            <option value="60">60 sec</option>
+          </select>
+        </label>
+        <label class="check-label"><input id="scan-loop" type="checkbox" checked> Loop</label>
+        <button type="button" id="scan-start" class="primary-action">▶ Start scan</button>
+        <button type="button" id="scan-manage" class="secondary-action">Manage sets</button>
+      </div>
+      <p id="scan-launch-status" class="feedback" role="status" aria-live="polite"></p>
+    </details>
     <section class="directory" aria-labelledby="directory-title">
       <div class="section-head">
         <h2 id="directory-title">Listen</h2>
@@ -195,6 +238,62 @@
       </div>
       <p id="tune-status" class="feedback" role="status" aria-live="polite"></p>
     </details>
+    </div>
+
+    <section id="scan-sets-view" class="scan-sets-view" hidden
+             aria-labelledby="scan-sets-title">
+      <div class="section-head">
+        <button type="button" id="scan-sets-back" class="secondary-action">← Listen</button>
+        <h2 id="scan-sets-title">Scan sets</h2>
+        <button type="button" id="scan-set-new" class="text-action">+ New set</button>
+      </div>
+      <div class="scan-set-workspace">
+        <aside class="scan-set-index" aria-label="Saved scan sets">
+          <label class="search-field">
+            <span aria-hidden="true">⌕</span>
+            <input id="scan-set-search" type="search" placeholder="Search sets"
+                   aria-label="Search scan sets">
+          </label>
+          <div id="scan-set-list"></div>
+        </aside>
+        <section class="scan-set-editor" aria-label="Selected scan set">
+          <div class="scan-set-fields">
+            <label>Name <input id="scan-set-name" maxlength="80"></label>
+            <label>Dwell
+              <select id="scan-set-dwell">
+                <option value="15">15 sec</option><option value="30">30 sec</option>
+                <option value="45">45 sec</option><option value="60">60 sec</option>
+              </select>
+            </label>
+            <label class="check-label"><input id="scan-set-loop" type="checkbox"> Loop by default</label>
+            <button type="button" id="scan-set-save" class="primary-action">Save set</button>
+            <button type="button" id="scan-set-delete" class="danger-outline">Delete</button>
+          </div>
+          <div class="scan-builder">
+            <section class="scan-library" aria-labelledby="scan-library-title">
+              <h3 id="scan-library-title">Station library</h3>
+              <label class="search-field">
+                <span aria-hidden="true">⌕</span>
+                <input id="scan-library-search" type="search"
+                       placeholder="Search stations or frequencies"
+                       aria-label="Search station library">
+              </label>
+              <div id="scan-library-list"></div>
+            </section>
+            <section class="scan-queue" aria-labelledby="scan-queue-title">
+              <div class="scan-queue-head">
+                <h3 id="scan-queue-title">Scan queue · <span id="scan-queue-count">0</span></h3>
+                <button type="button" id="scan-round-robin" class="secondary-action">Round-robin stations</button>
+                <button type="button" id="scan-clear" class="secondary-action">Clear</button>
+              </div>
+              <ol id="scan-queue-list"></ol>
+            </section>
+          </div>
+          <p id="scan-set-status" class="feedback" role="status" aria-live="polite"></p>
+          <button type="button" id="scan-set-start" class="primary-action">▶ Start this set</button>
+        </section>
+      </div>
+    </section>
   </section>
 
   <section id="view-stations" class="view" aria-label="Stations" hidden>

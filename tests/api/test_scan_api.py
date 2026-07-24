@@ -240,12 +240,19 @@ def test_start_and_control_strict_errors(app_client):
         {"passbands": {"AM": 2400}},
         {"source": {"kind": "quick", "q": "", "unknown": True}},
         {"source": {"kind": "quick", "q": "", "tag": "Nope"}},
+        {"source": {"kind": "set", "scan_set_id": 0}},
         {"unknown": 1},
     ):
         assert client.post("/api/scan/start", json=_start_body(**patch)).status_code == 422
     assert client.post(
         "/api/scan/control", json={"action": "resume"}
     ).status_code == 409
+    assert client.post(
+        "/api/scan/control", json={"action": "pause"}
+    ).status_code == 409
+    stopped = client.post("/api/scan/control", json={"action": "stop"})
+    assert stopped.status_code == 200
+    assert stopped.json()["state"] == "idle"
     assert client.post(
         "/api/scan/control", json={"action": "bogus"}
     ).status_code == 422

@@ -5,6 +5,7 @@ import { initAudio } from "./audio.js";
 import { initManage } from "./manage.js";
 import { initRadio } from "./radio.js";
 import { initReceiver } from "./receiver.js";
+import { initScan } from "./scan.js";
 import { initSources } from "./sources.js";
 import { initStationForm } from "./station_form.js";
 import { initStations } from "./stations.js";
@@ -50,6 +51,7 @@ document.getElementById("manual-details").open = !window.matchMedia(
 initRadio();
 initReceiver();
 initAudio();
+initScan();
 initTheme();
 initStations();
 initStationForm();

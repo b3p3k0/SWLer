@@ -870,7 +870,7 @@ manual tune pausing, offline and state errors, additive status and SSE
 snapshots. Audio listener counts and radio polling feed the shared scan service
 without adding a raw or transmit-capable command path.
 
-### Card 4 — Hybrid Listen UI and Scan Set workspace
+### Card 4 — Hybrid Listen UI and Scan Set workspace — COMPLETE
 
 Add a compact Scan disclosure to Listen:
 
@@ -907,6 +907,13 @@ Acceptance at 390, 768, and 1440 px: 44 px targets, keyboard/focus usability,
 no horizontal overflow, sticky chrome remains usable, no-listener/manual/error
 reasons are clear, all three themes and appearances work, and no gradient,
 glow, pill overload, waterfall, recording, band-scan, or transmit UI appears.
+
+Validation: the framework-free UI passes all-module `deno check`, static
+semantic/anti-pattern assertions, and the 413-test regression suite. Quick
+Scan previews current Listen filters, saved sets retain explicit order with
+keyboard and drag controls, shared SSE state drives sticky scan chrome, and
+manual/hidden/no-listener states remain explicit. Responsive HI inspection at
+the three target widths remains part of the final handoff.
 
 ### Card 5 — Documentation, regression, and HI handoff
 

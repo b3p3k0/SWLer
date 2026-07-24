@@ -4,6 +4,8 @@
 export const store = {
   radio: null,        // RadioState from /api/status + SSE "status"
   audio: null,        // AudioState from /api/status + SSE "audio"
+  scan: null,         // shared ScanState from /api/status + SSE "scan"
+  scanSets: [],       // server-persistent saved sets
   lastRefresh: null,  // last_refresh summary from /api/status
   stations: [],       // /api/stations projection
   stationsLoaded: false,
@@ -27,7 +29,12 @@ export async function fetchStatus() {
   try {
     const response = await fetch("/api/status");
     const body = await response.json();
-    update({ radio: body.radio, audio: body.audio, lastRefresh: body.last_refresh });
+    update({
+      radio: body.radio,
+      audio: body.audio,
+      scan: body.scan,
+      lastRefresh: body.last_refresh,
+    });
   } catch {
     /* SSE reconnect handling surfaces connectivity problems */
   }
@@ -44,6 +51,16 @@ export async function fetchStations() {
   }
 }
 
+export async function fetchScanSets() {
+  try {
+    const response = await fetch("/api/scan-sets");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    update({ scanSets: (await response.json()).scan_sets });
+  } catch {
+    /* Scan UI reports mutation failures; reconnect will try again. */
+  }
+}
+
 export function connectEvents() {
   const source = new EventSource("/api/events");
   source.addEventListener("status", (event) => {
@@ -51,6 +68,11 @@ export function connectEvents() {
   });
   source.addEventListener("audio", (event) => {
     update({ audio: JSON.parse(event.data) });
+  });
+  source.addEventListener("scan", (event) => {
+    const incoming = JSON.parse(event.data);
+    if (store.scan && incoming.run_id < store.scan.run_id) return;
+    update({ scan: incoming });
   });
   source.addEventListener("tuning", (event) => {
     const incoming = JSON.parse(event.data);
@@ -97,6 +119,7 @@ export function connectEvents() {
     // Resync after any gap: SSE only carries changes.
     fetchStatus();
     fetchStations();
+    fetchScanSets();
   };
   source.onerror = () => update({ sse: "reconnecting" });
   return source;

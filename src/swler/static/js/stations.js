@@ -10,6 +10,18 @@ let renderedStations = null;
 let renderedLoaded = null;
 let renderedError = null;
 
+export function getListenFilters() {
+  return { q: query, tag: activeTag };
+}
+
+export function quickScanChannels(includeWatch = false) {
+  const states = includeWatch ? new Set(["on_air", "watch"]) : new Set(["on_air"]);
+  return store.stations.flatMap((station) => {
+    if (!matches({ station, channels: station.channels })) return [];
+    return station.channels.filter((channel) => states.has(channel.schedule_state));
+  });
+}
+
 const DAY_LETTERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const SECTIONS = [
   { state: "on_air", list: "onair-list", empty: "onair-empty" },
@@ -110,6 +122,7 @@ function renderFrequency(channel) {
   const row = document
     .getElementById("tpl-frequency-row")
     .content.firstElementChild.cloneNode(true);
+  row.dataset.channelId = String(channel.id);
   row.dataset.frequencyHz = String(channel.frequency_hz);
   row.dataset.mode = channel.mode;
   row.dataset.scheduleState = channel.schedule_state;
@@ -123,6 +136,13 @@ function renderFrequency(channel) {
   if (isTuned(channel)) {
     row.classList.add("is-tuned");
     row.setAttribute("aria-current", "true");
+  }
+  if (store.scan?.state !== "idle" && store.scan?.current?.channel_id === channel.id) {
+    row.classList.add("is-scan-current");
+    const label = document.createElement("span");
+    label.className = "scan-row-label";
+    label.textContent = store.scan.state === "paused" ? "Scan paused here" : "Scanning";
+    row.querySelector(".frequency-value").append(label);
   }
   const tuneButton = row.querySelector(".channel-tune");
   tuneButton.disabled = !(store.radio && store.radio.connected);
@@ -201,6 +221,21 @@ function updateRadioState() {
         row.dataset.mode === store.radio.mode,
     );
     row.classList.toggle("is-tuned", tuned);
+    const scanCurrent =
+      store.scan?.state !== "idle" &&
+      store.scan?.current?.channel_id === Number(row.dataset.channelId);
+    row.classList.toggle("is-scan-current", scanCurrent);
+    let scanLabel = row.querySelector(".scan-row-label");
+    if (scanCurrent && !scanLabel) {
+      scanLabel = document.createElement("span");
+      scanLabel.className = "scan-row-label";
+      row.querySelector(".frequency-value").append(scanLabel);
+    }
+    if (scanLabel) {
+      scanLabel.textContent =
+        store.scan?.state === "paused" ? "Scan paused here" : "Scanning";
+      scanLabel.hidden = !scanCurrent;
+    }
     if (tuned) {
       row.setAttribute("aria-current", "true");
     } else {
@@ -231,11 +266,13 @@ export function initStations() {
       chip.setAttribute("aria-pressed", "true");
       activeTag = chip.dataset.tag;
       render();
+      window.dispatchEvent(new Event("swler:listen-filter"));
     });
   }
   document.getElementById("search").addEventListener("input", (event) => {
     query = event.target.value.trim();
     render();
+    window.dispatchEvent(new Event("swler:listen-filter"));
   });
   subscribe(onStoreUpdate);
   setInterval(() => {
