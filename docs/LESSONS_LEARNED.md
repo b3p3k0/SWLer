@@ -296,3 +296,7 @@ Concise notes from finished work so later cards don't re-solve the same things.
 - **Public metadata must be executable truth.** Package URLs, clone commands,
   security-reporting links, CI branches, and release tags must all resolve
   before the handoff claims they do.
+- **CI must consume the runtime lock, not merely test that it exists.** A fresh
+  unconstrained extras install can select a newer compatible transitive package
+  than `requirements.lock`; install the lock first and constrain the dev
+  install against it.
