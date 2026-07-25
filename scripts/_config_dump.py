@@ -23,6 +23,7 @@ def main() -> int:
     print(f"port={settings.port}")
     print(f"rigctld_host={settings.rigctld_host}")
     print(f"rigctld_port={settings.rigctld_port}")
+    print(f"radio_profile={settings.radio_profile}")
     print(f"db_path={resolve_db_path(settings)}")
     print(f"audio_source={settings.audio_source or ''}")
     print(f"seed_catalog={'true' if settings.seed_catalog else 'false'}")

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Add a conservative generic Hamlib profile for an existing local rigctld
+- Discover receive modes and optional controls instead of assuming support
+- Adapt tuning, scanning, receiver controls, and diagnostics to the connected rig
+- Add app-only systemd installation that never manages the user's rigctld
+- Preserve the verified IC-7300 profile and strict receive-only command boundary
+
 ## 0.1.0 — 2026-07-25
 
 First public release.

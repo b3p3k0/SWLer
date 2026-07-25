@@ -36,6 +36,69 @@ def test_install_happy_path_renders_units_and_stops_short_of_enabling(sandbox):
     assert_no_forbidden_calls(sandbox)
 
 
+def test_external_rigctld_mode_installs_only_app_and_never_manages_daemon(sandbox):
+    result = sandbox.run(
+        "install.sh",
+        "--external-rigctld",
+        env={"SWLER_STUB_RADIO_PROFILE": "generic"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert (sandbox.unit_dir / "swler.service").is_file()
+    assert not (sandbox.unit_dir / "swler-rigctld.service").exists()
+    app_unit = (sandbox.unit_dir / "swler.service").read_text()
+    assert "Wants=swler-rigctld.service" not in app_unit
+    assert "After=swler-rigctld.service" not in app_unit
+    assert "external rigctld left untouched" in result.stdout
+    assert "systemctl --user enable --now swler.service" in result.stdout
+    assert "enable --now swler-rigctld.service" not in result.stdout
+    calls = sandbox.calls()
+    assert "systemd-analyze --user verify" in calls
+    verify_call = next(
+        line for line in calls.splitlines() if line.startswith("systemd-analyze")
+    )
+    assert "swler-rigctld.service" not in verify_call
+    assert_no_forbidden_calls(sandbox)
+
+
+def test_external_mode_preserves_preexisting_rigctld_unit(sandbox):
+    sandbox.unit_dir.mkdir(parents=True)
+    existing = sandbox.unit_dir / "swler-rigctld.service"
+    existing.write_text("user-owned daemon unit\n")
+    result = sandbox.run("install.sh", "--external-rigctld")
+    assert result.returncode == 0, result.stderr
+    assert existing.read_text() == "user-owned daemon unit\n"
+    assert "left untouched" in result.stderr
+
+
+def test_install_rejects_conflicting_external_and_device_options(sandbox):
+    result = sandbox.run(
+        "install.sh",
+        "--device",
+        "/dev/ttyUSB0",
+        "--external-rigctld",
+    )
+    assert result.returncode == 1
+    assert "cannot be combined" in result.stderr
+
+
+def test_native_ic7300_unit_rejects_generic_profile(sandbox):
+    result = sandbox.run(
+        "install.sh", env={"SWLER_STUB_RADIO_PROFILE": "generic"}
+    )
+    assert result.returncode == 1
+    assert "specifically for the IC-7300" in result.stderr
+
+
+def test_native_install_refuses_foreign_same_named_rigctld_unit(sandbox):
+    sandbox.unit_dir.mkdir(parents=True)
+    existing = sandbox.unit_dir / "swler-rigctld.service"
+    existing.write_text("foreign unit\n")
+    result = sandbox.run("install.sh")
+    assert result.returncode == 1
+    assert existing.read_text() == "foreign unit\n"
+    assert "was not created by" in result.stderr
+
+
 def test_install_honors_xdg_config_home(sandbox):
     xdg = sandbox.home / "custom-xdg"
     result = sandbox.run("install.sh", env={"XDG_CONFIG_HOME": str(xdg)})

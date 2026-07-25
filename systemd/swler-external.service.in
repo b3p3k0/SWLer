@@ -1,0 +1,18 @@
+# User-level SWLer web app for an independently managed rigctld.
+# Rendered by scripts/install.sh --external-rigctld. This unit deliberately has
+# no Wants=/After= relationship with any rigctld unit: daemon ownership and
+# lifecycle remain outside SWLer.
+
+[Unit]
+Description=SWLer receive-only shortwave web app (external rigctld)
+
+[Service]
+Environment=XDG_CONFIG_HOME=@CONFIG_HOME@
+Environment=XDG_DATA_HOME=@DATA_HOME@
+ExecStart=@VENV@/bin/swler
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=default.target

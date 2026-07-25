@@ -67,7 +67,7 @@
     </div>
   </section>
   <section class="receiver-strip" aria-label="Receiver controls">
-    <div class="signal-control">
+    <div class="signal-control" id="signal-control">
       <span class="control-label">Signal</span>
       <div id="signal-meter" class="signal-meter" role="meter"
            aria-label="Received signal strength" aria-valuemin="-54"
@@ -77,7 +77,8 @@
       <output id="signal-label">—</output>
       <strong id="signal-ovf" class="signal-ovf" hidden>OVF</strong>
     </div>
-    <label class="compact-control" for="filter-width">
+    <label class="compact-control" for="filter-width"
+           data-receiver-control="passband_hz">
       <span>Filter</span>
       <select id="filter-width" disabled>
         <option value="narrow">Narrow</option>
@@ -85,7 +86,8 @@
         <option value="wide">Wide</option>
       </select>
     </label>
-    <label class="compact-control range-control" for="rf-gain">
+    <label class="compact-control range-control" for="rf-gain"
+           data-receiver-control="rf_gain">
       <span>RF gain</span>
       <input id="rf-gain" type="range" min="0" max="100" value="100" disabled>
       <output id="rf-gain-value">—</output>
@@ -93,12 +95,13 @@
     <details class="receiver-more" id="receiver-details">
       <summary>Receiver</summary>
       <div class="receiver-grid">
-        <label class="compact-control range-control" for="squelch">
+        <label class="compact-control range-control" for="squelch"
+               data-receiver-control="squelch">
           <span>Squelch</span>
           <input id="squelch" type="range" min="0" max="100" value="0" disabled>
           <output id="squelch-value">—</output>
         </label>
-        <label class="compact-control" for="agc">
+        <label class="compact-control" for="agc" data-receiver-control="agc">
           <span>AGC</span>
           <select id="agc" disabled>
             <option value="fast">Fast</option>
@@ -106,7 +109,8 @@
             <option value="slow">Slow</option>
           </select>
         </label>
-        <label class="compact-control" for="preamp">
+        <label class="compact-control" for="preamp"
+               data-receiver-control="preamp">
           <span>Preamp</span>
           <select id="preamp" disabled>
             <option value="off">Off</option>
@@ -114,18 +118,19 @@
             <option value="p2">P2</option>
           </select>
         </label>
-        <label class="compact-control" for="attenuator">
+        <label class="compact-control" for="attenuator"
+               data-receiver-control="attenuator_db">
           <span>Attenuator</span>
           <select id="attenuator" disabled>
             <option value="0">Off</option>
             <option value="20">20 dB</option>
           </select>
         </label>
-        <label class="toggle-control"><input id="noise-reduction" type="checkbox"
+        <label class="toggle-control" data-receiver-control="noise_reduction"><input id="noise-reduction" type="checkbox"
           aria-label="Noise reduction" disabled> NR</label>
-        <label class="toggle-control"><input id="noise-blanker" type="checkbox"
+        <label class="toggle-control" data-receiver-control="noise_blanker"><input id="noise-blanker" type="checkbox"
           aria-label="Noise blanker" disabled> NB</label>
-        <label class="toggle-control"><input id="auto-notch" type="checkbox"
+        <label class="toggle-control" data-receiver-control="auto_notch"><input id="auto-notch" type="checkbox"
           aria-label="Automatic notch filter" disabled> ANF</label>
       </div>
     </details>
@@ -338,6 +343,9 @@
     <h2>Settings</h2>
     <dl class="settings-list">
       <dt>Radio</dt><dd id="set-radio">—</dd>
+      <dt>Radio profile</dt><dd id="set-radio-profile">—</dd>
+      <dt>Compatibility</dt><dd id="set-radio-compatibility">checking…</dd>
+      <dt>Modes</dt><dd id="set-radio-modes">—</dd>
       <dt>Audio</dt><dd id="set-audio">—</dd>
       <dt>Live updates</dt><dd id="set-sse">—</dd>
       <dt>Version</dt><dd>{{ version }}</dd>
@@ -346,6 +354,11 @@
       Server settings are read from the configuration file on the host; there
       are no public-access or radio-output settings in this interface.
     </p>
+    <button id="copy-radio-report" type="button" class="secondary-action">
+      Copy compatibility report
+    </button>
+    <p id="radio-report-status" class="feedback" role="status"
+       aria-live="polite"></p>
 
     <section class="appearance-settings" aria-labelledby="appearance-title">
       <h3 id="appearance-title">Appearance</h3>

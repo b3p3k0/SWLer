@@ -9,17 +9,21 @@ import re
 # pass as "+f"). Mode/passband pairs must be the approved combinations.
 _COMMAND_RE = re.compile(
     r"^(?:"
+    r"\\chk_vfo|"
     r"\+f|"
     r"\+m|"
     r"\+F \d+|"
-    r"\+M (?:AM (?:3000|6000|9000)|"
-    r"(?:USB|LSB) (?:1800|2400|3000)|CW (?:250|500|1200))|"
-    r"\+l (?:RF|SQL|AGC|PREAMP|ATT|STRENGTH)|"
+    r"\+M \?|"
+    r"\+M (?:AM (?:0|3000|6000|9000)|"
+    r"(?:USB|LSB) (?:0|1800|2400|3000)|CW (?:0|250|500|1200))|"
+    r"\+l (?:\?|RF|SQL|AGC|PREAMP|ATT|STRENGTH)|"
+    r"\+L \?|"
     r"\+L (?:RF|SQL) (?:0(?:\.\d+)?|1(?:\.0+)?)|"
     r"\+L AGC (?:2|3|5)|"
     r"\+L PREAMP (?:0|1|2)|"
     r"\+L ATT (?:0|20)|"
-    r"\+u (?:NR|NB|ANF|OVF_STATUS)|"
+    r"\+u (?:\?|NR|NB|ANF|OVF_STATUS)|"
+    r"\+U \?|"
     r"\+U (?:NR|NB|ANF) [01]"
     r")$"
 )
@@ -51,6 +55,12 @@ class FakeRig:
         self.functions = {"NR": False, "NB": False, "ANF": False}
         self.strength_db = -24
         self.overflow = False
+        self.vfo_mode = False
+        self.modes = {"AM", "CW", "USB", "LSB"}
+        self.get_levels = {"RF", "SQL", "AGC", "PREAMP", "ATT", "STRENGTH"}
+        self.set_levels = {"RF", "SQL", "AGC", "PREAMP", "ATT"}
+        self.get_functions = {"NR", "NB", "ANF", "OVF_STATUS"}
+        self.set_functions = {"NR", "NB", "ANF"}
         self.freq_skew = 0  # added to reported frequency (read-back mismatch)
         self.behaviors: dict[str, str] = {}
         self.rprt_code = -1
@@ -106,6 +116,10 @@ class FakeRig:
             writer.close()
 
     async def _respond(self, line: str, writer: asyncio.StreamWriter) -> None:
+        if line == "\\chk_vfo":
+            writer.write(f"ChkVFO: {int(self.vfo_mode)}\n".encode())
+            await writer.drain()
+            return
         command = line[1] if line.startswith("+") and len(line) > 1 else ""
         behavior = self.behaviors.get(command)
         if behavior == "hang":
@@ -149,6 +163,8 @@ class FakeRig:
         if command == "f":
             return f"get_freq:\nFrequency: {self.freq + self.freq_skew}\nRPRT 0\n"
         if command == "M":
+            if line == "+M ?":
+                return f"set_mode: ?\n{' '.join(sorted(self.modes))}\nRPRT 0\n"
             _, self.mode, passband = line.split()
             self.passband = int(passband)
             return f"set_mode: {self.mode} {self.passband}\nRPRT 0\n"
@@ -157,6 +173,10 @@ class FakeRig:
                 f"get_mode:\nMode: {self.mode}\nPassband: {self.passband}\nRPRT 0\n"
             )
         if command == "L":
+            if line == "+L ?":
+                return (
+                    f"set_level: ?\n{' '.join(sorted(self.set_levels))}\nRPRT 0\n"
+                )
             _, token, raw_value = line.split()
             if token == "RF":
                 self.rf_gain = float(raw_value)
@@ -171,6 +191,10 @@ class FakeRig:
             return f"set_level: {token} {raw_value}\nRPRT 0\n"
         if command == "l":
             token = line.split()[1]
+            if token == "?":
+                return (
+                    f"get_level: ?\n{' '.join(sorted(self.get_levels))}\nRPRT 0\n"
+                )
             values = {
                 "RF": self.rf_gain,
                 "SQL": self.squelch,
@@ -181,11 +205,19 @@ class FakeRig:
             }
             return f"get_level: {token}\n{values[token]}\nRPRT 0\n"
         if command == "U":
+            if line == "+U ?":
+                return (
+                    f"set_func: ?\n{' '.join(sorted(self.set_functions))}\nRPRT 0\n"
+                )
             _, token, raw_value = line.split()
             self.functions[token] = bool(int(raw_value))
             return f"set_func: {token} {raw_value}\nRPRT 0\n"
         if command == "u":
             token = line.split()[1]
+            if token == "?":
+                return (
+                    f"get_func: ?\n{' '.join(sorted(self.get_functions))}\nRPRT 0\n"
+                )
             value = self.overflow if token == "OVF_STATUS" else self.functions[token]
             return f"get_func: {token}\n{int(value)}\nRPRT 0\n"
         return "RPRT -1\n"
@@ -202,4 +234,6 @@ class FakeRig:
             "U": "set_func:",
             "u": "get_func:",
         }
-        return names.get(line[1] if len(line) > 1 else "", "unknown:")
+        base = names.get(line[1] if len(line) > 1 else "", "unknown:")
+        parts = line.split(maxsplit=1)
+        return base if len(parts) == 1 else f"{base} {parts[1]}"

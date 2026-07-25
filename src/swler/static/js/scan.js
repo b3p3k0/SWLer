@@ -65,7 +65,11 @@ function channelById(id) {
 }
 
 function passbands() {
-  return Object.fromEntries(MODES.map((mode) => [mode, passbandForMode(mode)]));
+  return Object.fromEntries(
+    MODES.map((mode) => [mode, passbandForMode(mode)]).filter(
+      ([, passband]) => passband != null,
+    ),
+  );
 }
 
 function sourcePayload() {

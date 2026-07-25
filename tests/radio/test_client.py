@@ -30,6 +30,44 @@ async def test_round_trips(fake):
     assert fake.received == ["+M AM 6000", "+F 9930000", "+f", "+m"]
 
 
+async def test_receive_capability_discovery_is_typed_and_filtered(fake):
+    fake.modes.add("FM")
+    fake.get_levels.add("RFPOWER_METER")
+    fake.set_levels.add("RFPOWER")
+    fake.get_functions.add("SEND_MORSE")
+    fake.set_functions.add("TUNER")
+    client = _client(fake)
+    await client.connect()
+    capabilities = await client.discover_capabilities()
+    assert capabilities.as_dict() == {
+        "modes": ["AM", "CW", "LSB", "USB"],
+        "get_levels": ["AGC", "ATT", "PREAMP", "RF", "SQL", "STRENGTH"],
+        "set_levels": ["AGC", "ATT", "PREAMP", "RF", "SQL"],
+        "get_functions": ["ANF", "NB", "NR", "OVF_STATUS"],
+        "set_functions": ["ANF", "NB", "NR"],
+        "vfo_mode": False,
+    }
+    assert fake.received == [
+        "\\chk_vfo",
+        "+M ?",
+        "+L ?",
+        "+l ?",
+        "+U ?",
+        "+u ?",
+    ]
+    fake.assert_only_allowlisted_commands()
+    await client.close()
+
+
+async def test_vfo_mode_is_reported_without_changing_it(fake):
+    fake.vfo_mode = True
+    client = _client(fake)
+    await client.connect()
+    assert await client.check_vfo_mode() is True
+    assert fake.received == ["\\chk_vfo"]
+    await client.close()
+
+
 async def test_receive_control_round_trips_and_hamlib_mappings(fake):
     client = _client(fake)
     await client.connect()
@@ -88,6 +126,10 @@ async def test_rprt_error_maps_to_report_error(fake):
     with pytest.raises(RigReportError) as excinfo:
         await client.get_freq()
     assert excinfo.value.code == -9
+    assert client.connected is True
+    fake.behaviors.clear()
+    assert await client.get_mode() == (fake.mode, fake.passband)
+    await client.close()
 
 
 async def test_malformed_label_raises_protocol_error(fake):
@@ -192,7 +234,6 @@ async def test_corrupted_set_echo_rejected(fake):
 @pytest.mark.parametrize(
     "behavior",
     [
-        "rprt_error",
         "hang",
         "malformed",
         "oversize",

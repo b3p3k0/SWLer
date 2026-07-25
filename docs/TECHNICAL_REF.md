@@ -10,8 +10,10 @@ preserves design history; it is not the user manual.
 ## Overview
 
 SWLer is a single Python process built on FastAPI, served by Uvicorn. It runs on
-the host wired to an IC-7300 and is reached over HTTP from browsers on a trusted
-LAN or Tailscale network.
+the host wired to a receive radio and is reached over HTTP from browsers on a
+trusted LAN or Tailscale network. The IC-7300 profile is verified end to end;
+the generic profile consumes a conservative subset of an already-working
+Hamlib rigctld.
 
 The current build has the scaffold (Card 0), the SQLite catalog (Card 1),
 receive-only radio integration with the HTTP API surface (Card 2), near-live
@@ -31,6 +33,11 @@ themes, layered schedule views, and bundled content version 2. v1.3 adds schema
 migration 3 for saved Scan Sets and one server-owned catalog audition loop.
 The loop tunes known channels only; native IC-7300/Hamlib band scanning is
 never invoked and is not representable through SWLer.
+
+The multi-rig feature adds no schema or runtime dependency. It discovers a
+closed receive-only capability subset at each rigctld connection, selects
+either the verified `ic7300` profile or conservative `generic` profile, and
+hides controls that cannot be safely read back.
 
 ## Architecture
 
@@ -52,7 +59,7 @@ only while at least one browser is listening.
                 ▼                                ▼
       rigctld on 127.0.0.1                 FFmpeg / Pulse
                 │                                │
-                └────────── IC-7300 USB ─────────┘
+                └──────── radio control/audio ───┘
 ```
 
 There are three important ownership rules:
@@ -82,7 +89,9 @@ Current modules (all under `src/swler/`, src layout):
   The app lifespan calls `initialize_database(settings)` on startup and stores
   the `Database` handle on `app.state.db`.
 - `radio/` — receive-only rigctld integration: `client.py` (the typed wire
-  client and the **only** command path; closed receive-command allowlist), `service.py`
+  client, capability queries, and the **only** command path; closed
+  receive-command allowlist), `profiles.py` (generic and verified IC-7300
+  policy), `service.py`
   (`RadioState`, serialized tune coordinator with latest-accepted semantics,
   1 Hz poller, reconnect/backoff), `events.py` (generic named-event
   broadcaster). The lifespan builds one `RadioService` on `app.state.radio`,
@@ -138,6 +147,7 @@ root mirrors the keys.
 | `db_path` | string | `~/.local/share/swler/swler.db` | optional; `~` expanded, `XDG_DATA_HOME`-aware |
 | `rigctld_host` | string | `127.0.0.1` | must be a string |
 | `rigctld_port` | integer | `4532` | 1–65535 |
+| `radio_profile` | string | `ic7300` | `ic7300` or `generic` |
 | `audio_source` | string | unset | optional; must be non-blank when present; unset disables audio (no source is auto-selected) |
 | `seed_catalog` | boolean | `true` | seed the curated starter catalog on first run |
 
@@ -148,13 +158,15 @@ surprising settings.
 
 ### rigctld (receive only)
 
-SWLer talks to an **external** `rigctld` over TCP (`rigctld_host:rigctld_port`,
-default loopback `127.0.0.1:4532`). The service runs the IC-7300 as Hamlib
-model **3073** on the stable `/dev/serial/by-id` device at **19200 baud** with
-**PTT NONE**, and must run **without `--vfo`** (vfo mode changes the reply
-framing). SWLer always uses the Extended Response Protocol (`+` prefix), so
-every reply terminates with an `RPRT x` record. Verified against the installed
-Hamlib 4.6.5 (man page and a live dummy-backend check):
+SWLer talks to a separately running `rigctld` over TCP
+(`rigctld_host:rigctld_port`, default loopback `127.0.0.1:4532`). The included
+unit runs the IC-7300 as Hamlib model **3073** on the stable
+`/dev/serial/by-id` device at **19200 baud** with **PTT NONE**. App-only mode
+leaves an existing daemon entirely outside SWLer's lifecycle. Both modes must
+run **without `--vfo`**, because that option changes command/reply framing.
+SWLer uses the Extended Response Protocol (`+` prefix), so ordinary replies
+terminate with an `RPRT x` record. Verified against Hamlib 4.6.5 (man page and
+a live dummy-backend check):
 
 | Send | Success reply (lines) |
 | --- | --- |
@@ -166,6 +178,21 @@ Hamlib 4.6.5 (man page and a live dummy-backend check):
 | `+l <level>` | `get_level: <level>` · `<value>` · `RPRT 0` |
 | `+U <function> <0|1>` | `set_func: <function> <0|1>` · `RPRT 0` |
 | `+u <function>` | `get_func: <function>` · `<0|1>` · `RPRT 0` |
+
+At every new connection the client issues only these bounded, read-only
+capability queries:
+
+| Send | Purpose |
+| --- | --- |
+| `\chk_vfo` | reject incompatible VFO-mode framing |
+| `+M ?` | modes accepted by `set_mode` |
+| `+L ?` / `+l ?` | settable/readable level tokens |
+| `+U ?` / `+u ?` | settable/readable function tokens |
+
+Advertised tokens are intersected with SWLer's closed allowlist; transmit
+tokens never enter the application capability model. Runtime discovery does
+not parse `dump_caps`: Hamlib documents that output as human-oriented and not
+consistently machine-readable.
 
 Failure replies end with a negative `RPRT` code (mapped to `RigReportError`;
 common codes: −1 invalid parameter, −4 not implemented, −5 rig comm timeout,
@@ -192,11 +219,28 @@ capabilities and real read-back:
 - Preamp: 0/1/2 = Off/P1/P2; attenuator 0/20 dB.
 - RF gain and squelch are normalized 0..1; the rig may quantize their read-back.
 
-**Discard on error.** Any failure of an in-flight request — timeout, EOF,
-oversize/malformed reply, RPRT error, or cancellation — closes and discards the
-connection before the error propagates. A connection is never reused after a
-failed exchange; the service reconnects (the poller with exponential backoff
-1 s → 30 s cap).
+**Connection alignment on error.** Timeout, EOF, oversize/malformed framing,
+socket failure, or cancellation closes and discards the connection before the
+error propagates. A complete error reply with the exact echo plus one negative
+`RPRT` remains aligned and may reuse the socket. In particular, optional
+`-4`/`-11` replies downgrade that advertised capability instead of taking core
+tuning offline. Core read failures still put the service into backoff
+(1 s → 30 s cap).
+
+**Profiles.**
+
+- `ic7300` preserves the verified filter, AGC, preamp, attenuator, and overflow
+  mappings above. Discovery can still remove a missing capability.
+- `generic` supports the shared AM/USB/LSB/CW modes advertised by the backend
+  and sends passband `0`, asking Hamlib to select that rig's default. RF gain,
+  squelch, AGC, NR, NB, ANF, and signal strength appear only when advertised.
+  Filter presets, preamp, attenuator, and overflow are hidden because their
+  numeric meanings are backend/model-specific.
+
+Compatibility is `verified`, `compatible`, `tune_only`, `incompatible`, or
+`unknown` before discovery. VFO mode and a zero-mode intersection are
+incompatible. An advertised optional getter must work before its setter is
+exposed, because every mutation requires honest read-back.
 
 **Tuning and receive controls.** One lock serializes complete tune sequences (validate → set
 mode/passband → set frequency → read back both). Latest-accepted semantics: at
@@ -204,10 +248,11 @@ most one executing and one pending request; a newer request replaces the
 pending one, whose caller gets `superseded`. An executing sequence is never
 cancelled mid-flight. Every accepted tune gets a monotonic generation and
 publishes started/terminal events. Read-back mismatches are reported
-(`verified: false`), not retried. Receiver writes set one field, read the whole
-receive state back, and publish the actual values. Core state polls at 1 Hz,
-signal/OVF at 2 Hz, and receive controls every 5 s; all share the same lock and
-skip while a tune or write is executing.
+(`verified: false`), not retried. Receiver writes set one field, read every
+supported receive field back, and publish the actual values. Core state polls
+at 1 Hz, supported signal/OVF at 2 Hz, and supported receive controls every
+5 s; unsupported operations are never polled. All share the same lock and skip
+while a tune or write is executing.
 
 The signal label uses Hamlib dB approximately: 0 dB = S9, negative values step
 six dB per S-unit (clamped S0..S8), and positive values display `S9+N dB`.
@@ -216,7 +261,8 @@ This is an operating aid, not calibrated instrumentation.
 ### Audio
 
 One supervised FFmpeg process captures the configured PipeWire/Pulse source
-(the IC-7300 USB Audio CODEC) and encodes 24 kHz mono MP3 at 48 kbps:
+(for example, the IC-7300 USB Audio CODEC) and encodes 24 kHz mono MP3 at
+48 kbps:
 
 ```
 ffmpeg -hide_banner -nostdin -loglevel error \
@@ -267,7 +313,8 @@ Served by the app itself; no auth, no CORS, trusted LAN/Tailscale only.
   "radio":        {"connected", "frequency_hz", "mode", "passband_hz",
                    "rf_gain", "squelch", "agc", "preamp",
                    "attenuator_db", "noise_reduction", "noise_blanker",
-                   "auto_notch", "signal", "updated_at", "error"},
+                   "auto_notch", "signal", "capabilities",
+                   "updated_at", "error"},
   "audio":        {"state", "listeners", "max_listeners", "source",
                    "error", "started_at"},
   "scan":         {"state", "run_id", "source", "queue_length", "index",
@@ -291,6 +338,10 @@ recent sync run; reading it never triggers a refresh.
 
 `radio.signal` contains nullable `strength_db`/`overflow` and the approximate
 human `label`. Unavailable receive controls are null rather than guessed.
+`radio.capabilities` contains `profile`, `profile_label`, `compatibility`,
+`modes`, per-field `{read, write}` flags, `signal_meter`, `overflow`,
+`vfo_mode`, and `discovered`. It is diagnostic state, not permission to send
+arbitrary Hamlib operations.
 
 **`GET /api/events`** — server-sent events (`text/event-stream`). Named JSON
 events: `status` (radio state; also the initial frame on connect), `tuning`
@@ -312,9 +363,12 @@ across encoder respawns and ends from the server side only at app shutdown.
 Volume is client-local; the server never records.
 
 **`POST /api/tune`** — body `{"frequency_hz": int, "mode": "AM"|"USB"|"LSB"|
-"CW", "passband_hz"?: int}`. `passband_hz` may be omitted (approved per-mode
-default: AM 6000, USB/LSB 2400, CW 500) or one of that mode's three presets
-listed above. Responses add a monotonic `generation`:
+"CW", "passband_hz"?: int}`. With the `ic7300` profile, `passband_hz` may be
+omitted (approved per-mode default: AM 6000, USB/LSB 2400, CW 500) or be one of
+that mode's three presets. The generic profile deliberately ignores a supplied
+catalog/browser preset and sends `0`, selecting the backend default. Modes not
+advertised by the current daemon fail validation before a set command.
+Responses add a monotonic `generation`:
 
 - `200 {"status": "tuned", "requested": …, "readback": …, "verified": bool}`
 - `200 {"status": "superseded"}` — replaced by a newer request (normal)
@@ -356,7 +410,8 @@ fields. Quick Scan includes currently `on_air` channels and optionally
 unscheduled `watch` channels; it never includes `up_next` or `inactive`.
 Station groups are alphabetic and round-robin while frequencies within a
 station are ascending. A saved set keeps explicit order. Both resolve one
-immutable snapshot capped at 500 channels. Empty resolution or an
+immutable snapshot capped at 500 channels and skip modes not advertised by
+the connected rig. Empty resolution or an
 unconfirmed active replacement is 409; missing set is 404; invalid shape,
 dwell, tag, or passband is 422; disconnected radio is 503.
 
@@ -592,11 +647,16 @@ The actual tuned frequency/mode row is highlighted without a card or glow.
 Manual tuning stays compact, open on desktop and collapsed on mobile, with
 ±1/±5 kHz receive steps.
 
-The sticky receive strip contains a thin signal/OVF indicator, the current
-mode's Narrow/Normal/Wide filter, RF gain, and a Receiver disclosure for
-squelch, AGC, preamp, attenuator, NR, NB, and ANF. Slider writes debounce for
-150 ms and stale responses cannot overwrite newer state. Filter names persist
-per mode in browser storage; all other displayed values are radio read-back.
+The sticky receive strip contains the controls enabled by the current
+capability report. On the IC-7300 that is a thin signal/OVF indicator, the
+current mode's Narrow/Normal/Wide filter, RF gain, and a Receiver disclosure
+for squelch, AGC, preamp, attenuator, NR, NB, and ANF. Generic rigs show only
+advertised, safely readable controls; unavailable controls and modes are
+hidden, while read-only controls are disabled. Slider writes debounce for
+150 ms and stale responses cannot overwrite newer state. IC-7300 filter names
+persist per mode in browser storage; all other displayed values are radio
+read-back. Settings exposes the profile, compatibility, modes, and a
+clipboard-ready JSON report.
 `Tuning…` temporarily overrides the audio text without restarting the stream;
 generation ordering prevents an older completion from clearing a newer tune.
 
@@ -713,7 +773,9 @@ migration rolls back with no schema, data, `schema_migrations`, or
   operations enumerated above. Command characters and exact level/function
   tokens are enforced in the client's single send path and proven by tests, so
   no transmit-related command (PTT, split, power, keying) can ever reach the
-  radio. `rigctld` itself runs with PTT NONE — belt and suspenders.
+  radio. The included IC-7300 rigctld unit also runs with PTT NONE. An
+  independently managed daemon remains the operator's responsibility, but
+  SWLer still has no PTT command representation.
 - No authentication, no CORS, no built-in HTTPS. The server binds `0.0.0.0` by
   default and trusts the network. Run it on a LAN you control or over Tailscale.
 - Config values are validated before use.
@@ -741,7 +803,8 @@ Tests mirror the package under `tests/`:
   restart persistence (`test_startup.py`).
 - `tests/radio/` — an in-process fake rigctld speaking the exact extended
   protocol with injectable misbehavior (`fake_rig.py`). Client round-trips,
-  error mapping, strict-parser rejections, and discard-on-error poison-proofing
+  error mapping, strict-parser rejections, transport/framing discard
+  poison-proofing, and aligned negative-`RPRT` reuse
   (`test_client.py`); tune sequencing, latest-accepted concurrency, read-back
   mismatch, cancellation/shutdown lifecycle, poll/reconnect (`test_service.py`);
   broadcaster and SSE stream behavior (`test_events.py`). The fake asserts at
@@ -799,6 +862,14 @@ pill styling, recording/transmit UI, and unallowlisted API routes. File sizes
 remain within the project guardrails. Live IC-7300 behavior and responsive
 visual/touch feel remain HI acceptance items.
 
+**Multi-rig automated coverage (validated 2026-07-25)** brings the suite to
+434 tests. It covers capability-query framing and transmit-token filtering;
+generic/verified profiles; backend-default passband tuning; partial,
+tune-only, unsupported, and VFO-incompatible backends; dynamic capability
+downgrade without disconnecting core tuning; adaptive status/UI contracts;
+and app-only install/check/uninstall ownership. Hardware testing beyond the
+existing IC-7300 remains an HI acceptance item.
+
 Run them with `.venv/bin/python -m pytest`. Lint with `.venv/bin/ruff check .`
 and type-check with `.venv/bin/mypy src`.
 
@@ -841,7 +912,7 @@ Audio streaming requires the system `ffmpeg` binary (8.x verified) built with
 capture source name is discovered with `pactl list sources short` and set as
 `audio_source`.
 
-**Native service.** Two user-level systemd units, rendered from
+**Native service.** User-level systemd units are rendered from
 `systemd/*.service.in` by `scripts/install.sh` into
 `$XDG_CONFIG_HOME/systemd/user/` (default `~/.config/systemd/user/`):
 
@@ -860,6 +931,14 @@ capture source name is discovered with `pactl list sources short` and set as
   Both units carry `UMask=0077` so config, catalog, and runtime files are
   created private.
 
+`scripts/install.sh --external-rigctld` instead renders
+`swler-external.service.in` as `swler.service`. It has no `Wants=`/`After=`
+relationship with a rigctld unit and installs only the app service. It requires
+the configured endpoint to be loopback and never creates, starts, stops,
+overwrites, or removes an independently managed daemon. The selected
+`radio_profile` remains explicit: normally `generic` for another radio, though
+an operator may also use an externally managed IC-7300 daemon.
+
 `install.sh` only prepares files and reloads the user manager: it validates
 the config with the app's own loader (via `scripts/_config_dump.py`, which is
 also how the scripts honor `XDG_CONFIG_HOME`/`XDG_DATA_HOME` and a custom
@@ -868,11 +947,12 @@ validation (absolute, `A-Za-z0-9._/:@+-` only — the XDG base directories are
 held to the same contract because they are baked into the unit; anything
 needing shell or systemd quoting fails with a clear message; substitution is
 literal bash string replacement, never `sed` on user input), and prints —
-never runs — the enable/start, `loginctl enable-linger`, and `dialout` group
-commands with their expected results. Two native-service restrictions are
+never runs — the enable/start, `loginctl enable-linger`, and (for the included
+IC-7300 unit) `dialout` group
+commands with their expected results. Service restrictions are
 enforced up front: `rigctld_host` must be exactly `127.0.0.1` (the native
-rigctld unit listens on loopback only — any other value would make the app
-talk past the installed service), and the resolved `db_path` must be absolute
+and app-only paths are intentionally loopback-only), the included rigctld unit
+requires `radio_profile = "ic7300"`, and the resolved `db_path` must be absolute
 (a relative path is unstable under systemd's undefined working directory; use
 an absolute path or `~/...`, which the app expands — the installer never
 resolves it against its own cwd). Units are rendered under their exact final
@@ -884,9 +964,11 @@ failure leaves any pre-existing units byte-identical and never reloads the
 manager. The known stable IC-7300 by-id device path is the default;
 `--device` overrides it, and an absent device is a warning, not an error
 (systemd retries). It creates `config.toml` from the example only when
-absent (directory mode 700, file mode 600). `uninstall.sh` removes only its
-two unit files (bus unavailability is a warning) and keeps config and data
-always; the manual backup/deletion commands it prints are `printf %q`-quoted
+absent (directory mode 700, file mode 600). A same-named rigctld unit without
+SWLer's signature is never overwritten or removed. `uninstall.sh` removes only
+SWLer-owned unit files (bus unavailability is a warning) and keeps config,
+data, and foreign rigctld units always; the manual backup/deletion commands it
+prints are `printf %q`-quoted
 so paths with spaces or quotes cannot break a pasted command, and destructive
 commands are printed only for absolute resolved paths (otherwise a prominent
 warning replaces them). `check.sh` is a strictly read-only doctor:
@@ -900,6 +982,10 @@ probe with `curl --noproxy '*'` — `127.0.0.1` for IPv4/any/localhost binds,
 `http://[::1]:...` for IPv6 loopback/any binds, and any other configured
 host is reported as a manual URL and never probed — plus manual
 LAN/Tailscale verification commands.
+
+In detected app-only installations, `check.sh` skips device and `dialout`
+checks, checks only the SWLer unit lifecycle, and reports whether the configured
+loopback rigctld port is listening without issuing a radio command.
 
 **Backup/restore.** The catalog is one SQLite file (WAL mode). Live-safe
 backup with `sqlite3 <db> ".backup '<dest>'"` plus a copy of `config.toml`;

@@ -30,6 +30,7 @@ def test_toml_override(tmp_path):
             host = "127.0.0.1"
             port = 9000
             log_level = "debug"
+            radio_profile = "generic"
             """
         )
     )
@@ -38,6 +39,7 @@ def test_toml_override(tmp_path):
     assert settings.host == "127.0.0.1"
     assert settings.port == 9000
     assert settings.log_level == "debug"
+    assert settings.radio_profile == "generic"
 
 
 def test_invalid_port_rejected(tmp_path):
@@ -51,6 +53,13 @@ def test_invalid_log_level_rejected(tmp_path):
     config = tmp_path / "config.toml"
     config.write_text('log_level = "verbose"\n')
     with pytest.raises(ConfigError):
+        load_settings(config)
+
+
+def test_invalid_radio_profile_rejected(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text('radio_profile = "auto-magic"\n')
+    with pytest.raises(ConfigError, match="radio_profile"):
         load_settings(config)
 
 

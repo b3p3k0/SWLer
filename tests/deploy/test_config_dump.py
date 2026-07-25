@@ -34,6 +34,7 @@ def test_defaults_without_config(tmp_path):
     assert lines["port"] == "8073"
     assert lines["rigctld_host"] == "127.0.0.1"
     assert lines["rigctld_port"] == "4532"
+    assert lines["radio_profile"] == "ic7300"
     # XDG_DATA_HOME is honored exactly as the app honors it.
     assert lines["db_path"] == str(tmp_path / "xdg-data" / "swler" / "swler.db")
     assert lines["audio_source"] == ""

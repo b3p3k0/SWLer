@@ -283,6 +283,45 @@ def test_receiver_patch_unsupported_capability_returns_409(
     response = client.patch("/api/receiver", json={"rf_gain": 0.5})
     assert response.status_code == 409
     assert response.json()["detail"] == "receiver control unsupported"
+    radio = client.get("/api/status").json()["radio"]
+    assert radio["connected"] is True
+    assert radio["capabilities"]["controls"]["rf_gain"]["write"] is False
+
+
+def test_generic_profile_tunes_with_backend_default_and_rejects_ic_control(
+    tmp_path, fake_rig
+):
+    from fastapi.testclient import TestClient
+
+    settings = Settings(
+        db_path=str(tmp_path / "generic.db"),
+        rigctld_host=fake_rig.host,
+        rigctld_port=fake_rig.port,
+        radio_profile="generic",
+        seed_catalog=False,
+    )
+    app = create_app(settings)
+    with TestClient(app) as client:
+        _wait_connected(client)
+        capabilities = client.get("/api/status").json()["radio"]["capabilities"]
+        assert capabilities["profile"] == "generic"
+        assert capabilities["controls"]["passband_hz"]["write"] is False
+        assert capabilities["controls"]["preamp"]["write"] is False
+        fake_rig.received.clear()
+        response = client.post(
+            "/api/tune",
+            json={
+                "frequency_hz": 9_930_000,
+                "mode": "AM",
+                "passband_hz": 3000,
+            },
+        )
+        assert response.status_code == 200
+        assert response.json()["requested"]["passband_hz"] == 0
+        assert "+M AM 0" in fake_rig.received
+        response = client.patch("/api/receiver", json={"preamp": "p1"})
+        assert response.status_code == 409
+        assert "+L PREAMP 1" not in fake_rig.received
 
 
 @pytest.mark.anyio

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Remove SWLer's user-level systemd units. This script removes ONLY the two
-# unit files it installed. It never deletes configuration or the catalog
-# database; the exact manual commands for that are printed, clearly labeled.
+# Remove SWLer's user-level systemd units. This script removes ONLY unit files
+# identifiable as SWLer-owned. It never deletes configuration, the catalog
+# database, or an independently managed rigctld unit.
 set -euo pipefail
 
 usage() {
     cat <<'EOF'
 Usage: uninstall.sh
 
-Stops and disables swler.service and swler-rigctld.service (warnings only if
-the user manager is unreachable), removes the two unit files, and reloads the
-user manager. Configuration and data are never touched.
+Stops/disables the installed SWLer-owned units (warnings only if the user
+manager is unreachable), removes their files, and reloads the user manager.
+Configuration, data, and independently managed rigctld units are never touched.
 EOF
 }
 
@@ -29,10 +29,21 @@ DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 UNIT_DIR="$CONFIG_HOME/systemd/user"
 SWLER_CONFIG_DIR="$CONFIG_HOME/swler"
 
+managed_rigctld=0
+if [ -f "$UNIT_DIR/swler-rigctld.service" ] \
+    && grep -q '^# User-level rigctld for SWLer' \
+        "$UNIT_DIR/swler-rigctld.service"; then
+    managed_rigctld=1
+fi
+
 if systemctl --user show-environment >/dev/null 2>&1; then
     for unit in swler.service swler-rigctld.service; do
-        systemctl --user disable --now "$unit" 2>/dev/null \
-            || warn "could not stop/disable $unit (not installed or not running)"
+        if [ -f "$UNIT_DIR/$unit" ] \
+            && { [ "$unit" != "swler-rigctld.service" ] \
+                || [ "$managed_rigctld" -eq 1 ]; }; then
+            systemctl --user disable --now "$unit" 2>/dev/null \
+                || warn "could not stop/disable $unit (not running)"
+        fi
     done
     bus_ok=1
 else
@@ -45,6 +56,11 @@ fi
 removed=0
 for unit in swler.service swler-rigctld.service; do
     if [ -f "$UNIT_DIR/$unit" ]; then
+        if [ "$unit" = "swler-rigctld.service" ] \
+            && [ "$managed_rigctld" -ne 1 ]; then
+            warn "$UNIT_DIR/$unit was not created by SWLer and was left untouched"
+            continue
+        fi
         rm -f "$UNIT_DIR/$unit"
         echo "removed $UNIT_DIR/$unit"
         removed=1

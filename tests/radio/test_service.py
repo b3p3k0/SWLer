@@ -8,6 +8,7 @@ from swler.radio.client import RigReportError
 from swler.radio.service import (
     RadioService,
     RadioUnavailableError,
+    ReceiverUnsupportedError,
     TuneDisposition,
     TuneResult,
     signal_label,
@@ -17,7 +18,12 @@ pytestmark = pytest.mark.anyio
 
 
 def _service(fake, **kwargs):
-    settings = Settings(rigctld_host=fake.host, rigctld_port=fake.port)
+    profile = kwargs.pop("radio_profile", "ic7300")
+    settings = Settings(
+        rigctld_host=fake.host,
+        rigctld_port=fake.port,
+        radio_profile=profile,
+    )
     kwargs.setdefault("poll_interval", 0.03)
     kwargs.setdefault("backoff_start", 0.03)
     kwargs.setdefault("backoff_cap", 0.1)
@@ -65,6 +71,82 @@ async def test_validation_failure_sends_no_commands(fake):
     with pytest.raises(ValueError):
         await service.tune(9_930_000, "AM", passband_hz=2400)
     assert not any(c.startswith(("+M", "+F")) for c in fake.received)
+    await service.stop()
+
+
+async def test_generic_profile_uses_backend_default_passband(fake):
+    service = _service(fake, radio_profile="generic")
+    service.start()
+    await _wait_for(lambda: service.state.connected)
+    fake.received.clear()
+    outcome = await service.tune(9_930_000, "AM", passband_hz=3000)
+    assert isinstance(outcome, TuneResult)
+    assert outcome.verified is True
+    assert outcome.requested["passband_hz"] == 0
+    assert "+M AM 0" in fake.received
+    assert service.state.capabilities is not None
+    assert service.state.capabilities.profile == "generic"
+    assert service.state.capabilities.controls["passband_hz"].write is False
+    await service.stop()
+
+
+async def test_generic_profile_skips_backend_specific_controls(fake):
+    service = _service(fake, radio_profile="generic")
+    service.start()
+    await _wait_for(lambda: service.state.connected)
+    fake.received.clear()
+    await asyncio.sleep(0.08)
+    assert "+l PREAMP" not in fake.received
+    assert "+l ATT" not in fake.received
+    assert "+u OVF_STATUS" not in fake.received
+    with pytest.raises(ReceiverUnsupportedError, match="preamp is not writable"):
+        await service.set_receiver("preamp", "p1")
+    assert "+L PREAMP 1" not in fake.received
+    await service.stop()
+
+
+async def test_capability_limited_backend_stays_connected(fake):
+    fake.get_levels = {"STRENGTH"}
+    fake.set_levels = set()
+    fake.get_functions = set()
+    fake.set_functions = set()
+    service = _service(fake, radio_profile="generic")
+    service.start()
+    await _wait_for(lambda: service.state.connected)
+    support = service.state.capabilities
+    assert support is not None
+    assert support.compatibility == "compatible"
+    assert support.signal_meter is True
+    assert support.controls["rf_gain"].read is False
+    assert service.state.rf_gain is None
+    assert service.state.signal.strength_db == fake.strength_db
+    await service.stop()
+
+
+async def test_vfo_mode_is_reported_as_incompatible(fake):
+    fake.vfo_mode = True
+    service = _service(fake, radio_profile="generic")
+    service.start()
+    await _wait_for(
+        lambda: (
+            service.state.capabilities is not None
+            and service.state.capabilities.compatibility == "incompatible"
+        )
+    )
+    assert service.state.connected is False
+    assert "without -o" in (service.state.error or "")
+    await service.stop()
+
+
+async def test_unadvertised_mode_is_rejected_without_tune_commands(fake):
+    fake.modes = {"AM"}
+    service = _service(fake, radio_profile="generic")
+    service.start()
+    await _wait_for(lambda: service.state.connected)
+    fake.received.clear()
+    with pytest.raises(ValueError, match="not advertised"):
+        await service.tune(7_000_000, "USB")
+    assert not any(line.startswith(("+M", "+F")) for line in fake.received)
     await service.stop()
 
 

@@ -1,4 +1,4 @@
-"""uninstall.sh: removes only its two unit files, never config or data,
+"""uninstall.sh: removes only SWLer-owned units, never config or data,
 tolerates a missing user bus, and prints purely-manual cleanup guidance."""
 
 from tests.deploy.conftest import assert_no_forbidden_calls
@@ -75,3 +75,17 @@ def test_uninstall_is_idempotent(sandbox):
     result = sandbox.run("uninstall.sh")
     assert result.returncode == 0
     assert "nothing to remove" in result.stdout
+
+
+def test_app_only_uninstall_never_touches_foreign_rigctld_unit(sandbox):
+    sandbox.unit_dir.mkdir(parents=True)
+    foreign = sandbox.unit_dir / "swler-rigctld.service"
+    foreign.write_text("foreign daemon unit\n")
+    assert sandbox.run("install.sh", "--external-rigctld").returncode == 0
+    log_before = sandbox.calls()
+    result = sandbox.run("uninstall.sh")
+    assert result.returncode == 0, result.stderr
+    assert foreign.read_text() == "foreign daemon unit\n"
+    new_calls = sandbox.calls()[len(log_before):]
+    assert "disable --now swler-rigctld.service" not in new_calls
+    assert "was not created by SWLer and was left untouched" in result.stderr

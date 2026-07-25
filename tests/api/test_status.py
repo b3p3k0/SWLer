@@ -65,6 +65,7 @@ def test_envelope_shape_is_stable(app_client):
         "noise_blanker",
         "auto_notch",
         "signal",
+        "capabilities",
         "updated_at",
         "error",
     }
@@ -95,6 +96,19 @@ def test_radio_section_reflects_rig(app_client, fake_rig):
         "label": "S5",
         "overflow": fake_rig.overflow,
     }
+    capabilities = body["radio"]["capabilities"]
+    assert capabilities["profile"] == "ic7300"
+    assert capabilities["profile_label"] == "Icom IC-7300"
+    assert capabilities["compatibility"] == "verified"
+    assert capabilities["modes"] == ["AM", "CW", "LSB", "USB"]
+    assert capabilities["controls"]["rf_gain"] == {
+        "read": True,
+        "write": True,
+    }
+    assert capabilities["signal_meter"] is True
+    assert capabilities["overflow"] is True
+    assert capabilities["vfo_mode"] is False
+    assert capabilities["discovered"] is True
 
 
 def test_catalog_counts_visible_only(app_client):

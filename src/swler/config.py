@@ -19,6 +19,7 @@ DEFAULT_LOG_LEVEL = "info"
 DEFAULT_DB_FILENAME = "swler.db"
 DEFAULT_RIGCTLD_HOST = "127.0.0.1"
 DEFAULT_RIGCTLD_PORT = 4532
+DEFAULT_RADIO_PROFILE = "ic7300"
 
 # Log levels accepted by uvicorn.run(log_level=...).
 _VALID_LOG_LEVELS = frozenset(
@@ -39,6 +40,7 @@ class Settings:
     db_path: str | None = None
     rigctld_host: str = DEFAULT_RIGCTLD_HOST
     rigctld_port: int = DEFAULT_RIGCTLD_PORT
+    radio_profile: str = DEFAULT_RADIO_PROFILE
     audio_source: str | None = None
     seed_catalog: bool = True
 
@@ -86,6 +88,7 @@ def _build_settings(data: dict[str, object]) -> Settings:
         db_path=_as_optional_str(data, "db_path"),
         rigctld_host=_as_str(data, "rigctld_host", DEFAULT_RIGCTLD_HOST),
         rigctld_port=_as_port(data, "rigctld_port", DEFAULT_RIGCTLD_PORT),
+        radio_profile=_as_radio_profile(data),
         audio_source=_as_optional_nonblank_str(data, "audio_source"),
         seed_catalog=_as_bool(data, "seed_catalog", default=True),
     )
@@ -135,4 +138,14 @@ def _as_log_level(data: dict[str, object]) -> str:
     if not isinstance(value, str) or value not in _VALID_LOG_LEVELS:
         allowed = ", ".join(sorted(_VALID_LOG_LEVELS))
         raise ConfigError(f"log_level must be one of: {allowed}")
+    return value
+
+
+def _as_radio_profile(data: dict[str, object]) -> str:
+    from swler.radio.profiles import PROFILE_NAMES
+
+    value = data.get("radio_profile", DEFAULT_RADIO_PROFILE)
+    if not isinstance(value, str) or value not in PROFILE_NAMES:
+        allowed = ", ".join(sorted(PROFILE_NAMES))
+        raise ConfigError(f"radio_profile must be one of: {allowed}")
     return value

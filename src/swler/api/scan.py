@@ -186,6 +186,10 @@ async def start_scan(body: ScanStartBody, request: Request) -> dict[str, object]
             if ScanSetRepository(conn).get(body.source.scan_set_id) is None:
                 raise HTTPException(status_code=404, detail="scan set not found")
             queue = build_saved_queue(conn, body.source.scan_set_id)
+    capabilities = request.app.state.radio.state.capabilities
+    if capabilities is not None and capabilities.discovered:
+        supported_modes = set(capabilities.modes)
+        queue = [item for item in queue if item.mode in supported_modes]
     try:
         state = await service.start(
             queue,

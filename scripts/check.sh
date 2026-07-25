@@ -18,6 +18,16 @@ VENV="$REPO_DIR/.venv"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 UNIT_DIR="$CONFIG_HOME/systemd/user"
 SWLER_CONFIG_DIR="$CONFIG_HOME/swler"
+managed_rigctld=0
+if [ -f "$UNIT_DIR/swler-rigctld.service" ] \
+    && grep -q '^# User-level rigctld for SWLer' \
+        "$UNIT_DIR/swler-rigctld.service"; then
+    managed_rigctld=1
+fi
+external_rigctld=0
+if [ -f "$UNIT_DIR/swler.service" ] && [ "$managed_rigctld" -eq 0 ]; then
+    external_rigctld=1
+fi
 
 fails=0
 pass() { echo "PASS  $*"; }
@@ -40,17 +50,18 @@ fi
 
 # --- config ----------------------------------------------------------------
 
-host="" ; app_port="" ; rigctld_host="" ; rigctld_port="" ; db_path="" ; audio_source=""
+host="" ; app_port="" ; rigctld_host="" ; rigctld_port="" ; radio_profile="" ; db_path="" ; audio_source=""
 if [ -x "$VENV/bin/python" ]; then
     if config_dump="$("$VENV/bin/python" "$SCRIPT_DIR/_config_dump.py" 2>&1)"; then
         host="$(printf '%s\n' "$config_dump" | sed -n 's/^host=//p')"
         app_port="$(printf '%s\n' "$config_dump" | sed -n 's/^port=//p')"
         rigctld_host="$(printf '%s\n' "$config_dump" | sed -n 's/^rigctld_host=//p')"
         rigctld_port="$(printf '%s\n' "$config_dump" | sed -n 's/^rigctld_port=//p')"
+        radio_profile="$(printf '%s\n' "$config_dump" | sed -n 's/^radio_profile=//p')"
         db_path="$(printf '%s\n' "$config_dump" | sed -n 's/^db_path=//p')"
         audio_source="$(printf '%s\n' "$config_dump" | sed -n 's/^audio_source=//p')"
         if [ -f "$SWLER_CONFIG_DIR/config.toml" ]; then
-            pass "config: $SWLER_CONFIG_DIR/config.toml valid (host=$host port=$app_port rigctld_port=$rigctld_port)"
+            pass "config: $SWLER_CONFIG_DIR/config.toml valid (host=$host port=$app_port rigctld_port=$rigctld_port profile=$radio_profile)"
             perms="$(stat -c '%a' "$SWLER_CONFIG_DIR/config.toml" 2>/dev/null)" || perms=""
             if [ -n "$perms" ] && [ $(( 8#$perms & 8#077 )) -ne 0 ]; then
                 warn "config permissions: config.toml is mode $perms (group/other
@@ -69,7 +80,7 @@ fi
 # The native rigctld unit always listens on 127.0.0.1; a different configured
 # rigctld_host means the app would talk past the service this repo installs.
 if [ -n "$rigctld_host" ] && [ "$rigctld_host" != "127.0.0.1" ]; then
-    if [ -f "$UNIT_DIR/swler-rigctld.service" ]; then
+    if [ "$managed_rigctld" -eq 1 ]; then
         fail "rigctld_host is '$rigctld_host' but the installed native
       swler-rigctld.service listens on 127.0.0.1 only — the app is NOT using
       the native service. Set rigctld_host = \"127.0.0.1\" or uninstall it."
@@ -101,6 +112,9 @@ fi
 
 if command -v rigctld >/dev/null 2>&1; then
     pass "rigctld: $(command -v rigctld)"
+elif [ "$external_rigctld" -eq 1 ]; then
+    warn "rigctld executable is not on this PATH; app-only mode leaves the
+      existing daemon under its own service/environment"
 else
     fail "rigctld missing — install manually: sudo apt install libhamlib-utils"
 fi
@@ -117,28 +131,35 @@ fi
 
 # --- radio device and serial permissions -----------------------------------
 
-device="$DEFAULT_DEVICE"
-if [ -f "$UNIT_DIR/swler-rigctld.service" ]; then
-    configured="$(sed -n 's/^ExecStart=.* -r \([^ ]*\) .*/\1/p' "$UNIT_DIR/swler-rigctld.service")"
-    [ -n "$configured" ] && device="$configured"
-fi
-if [ -e "$device" ]; then
-    pass "radio device present: $device"
+if [ "$external_rigctld" -eq 1 ]; then
+    echo "INFO  app-only mode: serial device and dialout checks belong to the
+      existing rigctld setup and are intentionally skipped"
 else
-    warn "radio device absent: $device
+    device="$DEFAULT_DEVICE"
+    if [ "$managed_rigctld" -eq 1 ]; then
+        configured="$(sed -n 's/^ExecStart=.* -r \([^ ]*\) .*/\1/p' "$UNIT_DIR/swler-rigctld.service")"
+        [ -n "$configured" ] && device="$configured"
+    fi
+    if [ -e "$device" ]; then
+        pass "radio device present: $device"
+    else
+        warn "radio device absent: $device
       (unplugged or powered off is fine — systemd retries rigctld every 10 s;
       list candidates with: ls -l /dev/serial/by-id/)"
-fi
-if id -nG 2>/dev/null | tr ' ' '\n' | grep -qx dialout; then
-    pass "serial permissions: user is in the 'dialout' group"
-else
-    fail "serial permissions: user NOT in 'dialout' — run, then re-login:
+    fi
+    if id -nG 2>/dev/null | tr ' ' '\n' | grep -qx dialout; then
+        pass "serial permissions: user is in the 'dialout' group"
+    else
+        fail "serial permissions: user NOT in 'dialout' — run, then re-login:
       sudo usermod -a -G dialout $USER"
+    fi
 fi
 
 # --- systemd units ---------------------------------------------------------
 
-for unit in swler-rigctld.service swler.service; do
+units=(swler-rigctld.service swler.service)
+if [ "$external_rigctld" -eq 1 ]; then units=(swler.service); fi
+for unit in "${units[@]}"; do
     if [ -f "$UNIT_DIR/$unit" ]; then
         pass "unit installed: $UNIT_DIR/$unit"
     else
@@ -146,12 +167,12 @@ for unit in swler-rigctld.service swler.service; do
     fi
 done
 if systemctl --user show-environment >/dev/null 2>&1; then
-    for unit in swler-rigctld.service swler.service; do
+    for unit in "${units[@]}"; do
         state="$(systemctl --user is-active "$unit" 2>/dev/null)" || true
         case "$state" in
             active) pass "unit active: $unit" ;;
-            *) warn "unit not active: $unit (state: ${state:-unknown}) — start with:
-      systemctl --user enable --now swler-rigctld.service swler.service" ;;
+            *) warn "unit not active: $unit (state: ${state:-unknown}) — start it with:
+      systemctl --user enable --now $unit" ;;
         esac
     done
     if command -v loginctl >/dev/null 2>&1; then
@@ -167,6 +188,16 @@ else
     warn "systemd user manager unreachable (no user bus in this session) —
       unit activity and lingering not checked. Re-run from a desktop/login
       session, or after: loginctl enable-linger $USER"
+fi
+
+if [ "$external_rigctld" -eq 1 ] && [ -n "$rigctld_port" ]; then
+    if command -v ss >/dev/null 2>&1 \
+        && ss -ltn 2>/dev/null | grep -q "127.0.0.1:$rigctld_port "; then
+        pass "external rigctld port is listening on 127.0.0.1:$rigctld_port"
+    else
+        warn "external rigctld was not observed on 127.0.0.1:$rigctld_port.
+      Start it in normal (non-VFO) mode before SWLer."
+    fi
 fi
 
 # --- app reachability (local machine only, never probed remotely) ----------
@@ -213,7 +244,7 @@ if [ -n "$audio_source" ]; then
       (verify it exists: pactl list sources short)"
 else
     warn "audio_source not set — audio streaming disabled. Discover the
-      IC-7300 capture source with: pactl list sources short"
+      radio capture source with: pactl list sources short"
 fi
 cat <<EOF
 INFO  reachability is verified manually, never probed by this script:

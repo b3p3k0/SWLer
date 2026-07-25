@@ -145,7 +145,10 @@ function renderFrequency(channel) {
     row.querySelector(".frequency-value").append(label);
   }
   const tuneButton = row.querySelector(".channel-tune");
-  tuneButton.disabled = !(store.radio && store.radio.connected);
+  tuneButton.disabled =
+    !(store.radio && store.radio.connected) ||
+    (store.radio.capabilities?.discovered &&
+      !store.radio.capabilities.modes.includes(channel.mode));
   tuneButton.setAttribute(
     "aria-label",
     `Tune ${formatMHz(channel.frequency_hz)} ${channel.mode}`,
@@ -241,7 +244,10 @@ function updateRadioState() {
     } else {
       row.removeAttribute("aria-current");
     }
-    row.querySelector(".channel-tune").disabled = !connected;
+    row.querySelector(".channel-tune").disabled =
+      !connected ||
+      (store.radio?.capabilities?.discovered &&
+        !store.radio.capabilities.modes.includes(row.dataset.mode));
   }
 }
 

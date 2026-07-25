@@ -267,6 +267,10 @@ def test_static_source_assertions(app_client):
     assert "swler.filter." in receiver_js
     assert "setTimeout" in receiver_js and "150" in receiver_js
     assert "STRENGTH" not in receiver_js
+    assert "capabilities?.controls" in receiver_js
+    assert "navigator.clipboard.writeText" in receiver_js
+    assert "Copy compatibility report" in client.get("/").text
+    assert "profile_label" in radio_js
     form_js = client.get("/static/js/station_form.js").text
     assert "save.disabled = true" in form_js
     assert "finally" in form_js

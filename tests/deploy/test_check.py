@@ -116,3 +116,13 @@ def test_check_warns_on_group_readable_config(sandbox):
     result = sandbox.run("check.sh")
     assert result.returncode == 0  # a WARN, not a FAIL
     assert "config permissions: config.toml is mode 644" in result.stdout
+
+
+def test_check_app_only_mode_skips_serial_ownership_checks(sandbox):
+    assert sandbox.run("install.sh", "--external-rigctld").returncode == 0
+    result = sandbox.run("check.sh", env={"SWLER_STUB_NO_DIALOUT": "1"})
+    assert result.returncode == 0, result.stdout
+    assert "app-only mode" in result.stdout
+    assert "serial device and dialout checks" in result.stdout
+    assert "NOT in 'dialout'" not in result.stdout
+    assert "external rigctld was not observed" in result.stdout

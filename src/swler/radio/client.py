@@ -2,14 +2,16 @@
 
 The only path to the wire is ``_request``. Its allowlist validates both the
 command character *and* the level/function token, so adding typed receiver
-controls does not create a generic Hamlib escape hatch. Any failed exchange
-discards the connection because its framing can no longer be trusted.
+controls does not create a generic Hamlib escape hatch. Transport/framing
+failures discard the connection; an exact, complete negative RPRT reply keeps
+the stream aligned.
 """
 
 from __future__ import annotations
 
 import asyncio
 from asyncio import StreamReader, StreamWriter
+from dataclasses import dataclass
 
 from swler.catalog.models import FREQ_MAX_HZ, FREQ_MIN_HZ, MODES
 
@@ -42,6 +44,28 @@ _SET_FUNCTIONS = frozenset({"NR", "NB", "ANF"})
 _GET_FUNCTIONS = _SET_FUNCTIONS | {"OVF_STATUS"}
 _MAX_REPLY_LINES = 8
 _LINE_LIMIT = 1024
+
+
+@dataclass(frozen=True, slots=True)
+class RigCapabilities:
+    """Receive-only subset of capabilities advertised by rigctld."""
+
+    modes: frozenset[str]
+    get_levels: frozenset[str]
+    set_levels: frozenset[str]
+    get_functions: frozenset[str]
+    set_functions: frozenset[str]
+    vfo_mode: bool
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "modes": sorted(self.modes),
+            "get_levels": sorted(self.get_levels),
+            "set_levels": sorted(self.set_levels),
+            "get_functions": sorted(self.get_functions),
+            "set_functions": sorted(self.set_functions),
+            "vfo_mode": self.vfo_mode,
+        }
 
 # Human labels for common Hamlib RPRT error codes.
 _RPRT_MESSAGES = {
@@ -144,6 +168,64 @@ class RigctldClient:
             self._discard()
             raise
 
+    async def discover_capabilities(self) -> RigCapabilities:
+        """Query only the receive operations SWLer can actually use."""
+        vfo_mode = await self.check_vfo_mode()
+        modes = await self._query_tokens("M")
+        set_levels = await self._query_tokens("L")
+        get_levels = await self._query_tokens("l")
+        set_functions = await self._query_tokens("U")
+        get_functions = await self._query_tokens("u")
+        return RigCapabilities(
+            modes=frozenset(modes) & frozenset(MODES),
+            get_levels=frozenset(get_levels) & _GET_LEVELS,
+            set_levels=frozenset(set_levels) & _SET_LEVELS,
+            get_functions=frozenset(get_functions) & _GET_FUNCTIONS,
+            set_functions=frozenset(set_functions) & _SET_FUNCTIONS,
+            vfo_mode=vfo_mode,
+        )
+
+    async def check_vfo_mode(self) -> bool:
+        """Read rigctld's framing mode using its bounded special query."""
+        reader, writer = self._reader, self._writer
+        if reader is None or writer is None:
+            raise RigConnectionError("not connected to rigctld")
+        async with self._lock:
+            try:
+                async with asyncio.timeout(self._command_timeout):
+                    writer.write(b"\\chk_vfo\n")
+                    await writer.drain()
+                    raw = await reader.readline()
+            except BaseException as exc:
+                self._discard()
+                if isinstance(exc, TimeoutError):
+                    raise RigTimeoutError("rigctld VFO-mode query timed out") from exc
+                if isinstance(exc, ValueError):
+                    raise RigProtocolError("reply line exceeded size limit") from exc
+                if isinstance(exc, OSError):
+                    raise RigConnectionError(str(exc)) from exc
+                raise
+        if not raw:
+            self._discard()
+            raise RigConnectionError("connection closed during VFO-mode query")
+        try:
+            line = raw.decode("ascii").strip()
+        except UnicodeDecodeError as exc:
+            self._discard()
+            raise RigProtocolError("non-ASCII VFO-mode reply") from exc
+        normalized = line.replace(":", " ").split()
+        if len(normalized) != 2 or normalized[0].casefold() != "chkvfo":
+            self._discard()
+            raise RigProtocolError(f"malformed VFO-mode reply: {line!r}")
+        if normalized[1] not in {"0", "1"}:
+            self._discard()
+            raise RigProtocolError(f"invalid VFO-mode status: {line!r}")
+        return normalized[1] == "1"
+
+    async def _query_tokens(self, command: str) -> frozenset[str]:
+        values = await self._request(command, ("?",))
+        return frozenset(values[0].split())
+
     async def set_freq(self, hz: int) -> None:
         if not FREQ_MIN_HZ <= hz <= FREQ_MAX_HZ:
             raise ValueError(
@@ -162,9 +244,9 @@ class RigctldClient:
     async def set_mode(self, mode: str, passband_hz: int) -> None:
         if mode not in MODES:
             raise ValueError(f"mode must be one of {', '.join(MODES)}")
-        if passband_hz not in FILTER_PRESETS_HZ[mode]:
+        if passband_hz != 0 and passband_hz not in FILTER_PRESETS_HZ[mode]:
             raise ValueError(
-                f"passband for {mode} must be one of "
+                f"passband for {mode} must be 0 or one of "
                 f"{', '.join(str(item) for item in sorted(FILTER_PRESETS_HZ[mode]))}"
             )
         await self._request("M", (mode, str(passband_hz)))
@@ -287,6 +369,9 @@ class RigctldClient:
                     writer.write((line + "\n").encode("ascii"))
                     await writer.drain()
                     return await self._read_reply(reader, command, args, labels)
+            except RigReportError:
+                # A complete, well-framed RPRT error leaves the stream aligned.
+                raise
             except BaseException as exc:
                 # Framing is untrusted after any failure: discard before raising.
                 self._discard()
@@ -338,13 +423,15 @@ def _parse_reply(
         code = int(rprt)
     except ValueError as exc:
         raise RigProtocolError(f"malformed RPRT line: {lines[-1]!r}") from exc
-    if code != 0:
-        raise RigReportError(code)
     # The echo must match exactly, including set-command arguments, so a
     # corrupted or foreign echo can never be accepted.
     expected_echo = _ECHO[command] if not args else f"{_ECHO[command]} {' '.join(args)}"
     if lines[0] != expected_echo:
         raise RigProtocolError(f"unexpected echo line: {lines[0]!r}")
+    if code != 0:
+        if len(lines) != 2:
+            raise RigProtocolError("error reply contained unexpected value lines")
+        raise RigReportError(code)
     value_lines = lines[1:-1]
     if len(value_lines) != len(labels):
         raise RigProtocolError(
@@ -411,9 +498,13 @@ def _validate_wire_request(
             if (
                 mode in FILTER_PRESETS_HZ
                 and str(passband) == raw_passband
-                and passband in FILTER_PRESETS_HZ[mode]
+                and (passband == 0 or passband in FILTER_PRESETS_HZ[mode])
             ):
                 return ()
+    if command == "M" and args == ("?",):
+        return (None,)
+    if command in {"L", "l", "U", "u"} and args == ("?",):
+        return (None,)
     if command == "l" and len(args) == 1 and args[0] in _GET_LEVELS:
         return (None,)
     if command == "u" and len(args) == 1 and args[0] in _GET_FUNCTIONS:

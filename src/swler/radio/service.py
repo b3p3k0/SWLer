@@ -11,19 +11,43 @@ sequence; the rig is always left in a consistent, read-back state.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from dataclasses import asdict, dataclass, field, replace
+from typing import TypeVar
 
 from swler.catalog.db import utcnow_iso
-from swler.catalog.models import FREQ_MAX_HZ, FREQ_MIN_HZ, MODE_PASSBAND_HZ, MODES
+from swler.catalog.models import FREQ_MAX_HZ, FREQ_MIN_HZ, MODES
 from swler.config import Settings
-from swler.radio.client import FILTER_PRESETS_HZ, RigctldClient, RigError
+from swler.radio.client import (
+    FILTER_PRESETS_HZ,
+    RigCapabilities,
+    RigctldClient,
+    RigError,
+    RigReportError,
+)
 from swler.radio.events import EventBroadcaster
+from swler.radio.profiles import (
+    RadioProfile,
+    RadioSupport,
+    capability_token,
+    get_profile,
+    unavailable_support,
+)
+
+_T = TypeVar("_T")
 
 
 class RadioUnavailableError(Exception):
     """The radio is not connected (or the service is shutting down)."""
+
+
+class ReceiverUnsupportedError(Exception):
+    """The selected profile/backend cannot safely change a receiver field."""
+
+
+class RigCompatibilityError(RigError):
+    """The daemon is reachable but its protocol mode is incompatible."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +91,7 @@ class RadioState:
     noise_blanker: bool | None = None
     auto_notch: bool | None = None
     signal: SignalState = field(default_factory=SignalState)
+    capabilities: RadioSupport | None = None
     updated_at: str | None = None
     error: str | None = None
 
@@ -92,6 +117,7 @@ class RadioState:
             self.frequency_hz,
             self.mode,
             self.passband_hz,
+            self.capabilities,
             self.error,
         )
 
@@ -143,6 +169,9 @@ class RadioService:
             connect_timeout=connect_timeout,
             command_timeout=command_timeout,
         )
+        self._profile: RadioProfile = get_profile(settings.radio_profile)
+        self._raw_capabilities: RigCapabilities | None = None
+        self._support = unavailable_support(settings.radio_profile)
         self.events = EventBroadcaster()
         self.heartbeat_interval = heartbeat_interval
         self._poll_interval = poll_interval
@@ -154,7 +183,7 @@ class RadioService:
         self._pending: _TuneRequest | None = None
         self._worker: asyncio.Task[None] | None = None
         self._poll_task: asyncio.Task[None] | None = None
-        self._state = RadioState()
+        self._state = RadioState(capabilities=self._support)
         self._closing = False
         self._current_backoff = backoff_start  # observable for tests
         self._generation = 0
@@ -198,7 +227,7 @@ class RadioService:
         passband = self._validate(frequency_hz, mode, passband_hz)
         if self._closing:
             return TuneDisposition(self._generation, "shutdown")
-        if not self._client.connected:
+        if not self._client.connected or not self._state.connected:
             raise RadioUnavailableError("radio disconnected")
         self._generation += 1
         request = _TuneRequest(
@@ -227,22 +256,22 @@ class RadioService:
                 self._publish_tuning(request, "error", error="request cancelled")
             raise
 
-    @staticmethod
     def _validate(
+        self,
         frequency_hz: int, mode: str, passband_hz: int | None
     ) -> int:
         if mode not in MODES:
             raise ValueError(f"mode must be one of {', '.join(MODES)}")
+        if self._support.discovered and mode not in self._support.modes:
+            available = ", ".join(self._support.modes) or "none"
+            raise ValueError(
+                f"mode {mode} is not advertised by this rig (available: {available})"
+            )
         if not FREQ_MIN_HZ <= frequency_hz <= FREQ_MAX_HZ:
             raise ValueError(
                 f"frequency_hz must be within {FREQ_MIN_HZ}..{FREQ_MAX_HZ}"
             )
-        approved = MODE_PASSBAND_HZ[mode]
-        selected = approved if passband_hz is None else passband_hz
-        if selected not in FILTER_PRESETS_HZ[mode]:
-            choices = ", ".join(str(item) for item in sorted(FILTER_PRESETS_HZ[mode]))
-            raise ValueError(f"passband_hz for {mode} must be one of {choices}")
-        return selected
+        return self._profile.select_passband(mode, passband_hz)
 
     async def _drain(self) -> None:
         while True:
@@ -281,13 +310,21 @@ class RadioService:
             readback_mode, readback_pb = await self._client.get_mode()
         except RigError as exc:
             self._set_state(
-                RadioState(connected=False, error=str(exc), updated_at=utcnow_iso())
+                replace(
+                    self._state,
+                    connected=False,
+                    frequency_hz=None,
+                    mode=None,
+                    passband_hz=None,
+                    error=str(exc),
+                    updated_at=utcnow_iso(),
+                )
             )
             raise
         verified = (
             readback_freq == request.frequency_hz
             and readback_mode == request.mode
-            and readback_pb == request.passband_hz
+            and self._profile.passband_verified(request.passband_hz, readback_pb)
         )
         self._set_state(
             replace(
@@ -296,6 +333,7 @@ class RadioService:
                 frequency_hz=readback_freq,
                 mode=readback_mode,
                 passband_hz=readback_pb,
+                capabilities=self._support,
                 updated_at=utcnow_iso(),
                 error=None,
             )
@@ -316,8 +354,13 @@ class RadioService:
 
     async def set_receiver(self, field_name: str, value: object) -> ReceiverState:
         self._validate_receiver_value(field_name, value)
-        if self._closing or not self._client.connected:
+        if self._closing or not self._client.connected or not self._state.connected:
             raise RadioUnavailableError("radio disconnected")
+        support = self._support.controls[field_name]
+        if not support.write:
+            raise ReceiverUnsupportedError(
+                f"{field_name} is not writable with {self._support.profile_label}"
+            )
         try:
             async with self._tune_lock:
                 mode, _passband = await self._client.get_mode()
@@ -331,14 +374,40 @@ class RadioService:
                         raise ValueError(
                             f"passband_hz for current mode {mode} must be one of {choices}"
                         )
-                    await self._client.set_mode(mode, value)
+                    try:
+                        await self._client.set_mode(mode, value)
+                    except RigReportError as exc:
+                        if exc.code not in {-4, -11}:
+                            raise
+                        self._downgrade(field_name, write=True)
+                        raise ReceiverUnsupportedError(
+                            "passband selection was rejected by the rig backend"
+                        ) from exc
                 else:
-                    await self._set_receiver_field(field_name, value)
+                    try:
+                        await self._set_receiver_field(field_name, value)
+                    except RigReportError as exc:
+                        if exc.code not in {-4, -11}:
+                            raise
+                        self._downgrade(field_name, write=True)
+                        raise ReceiverUnsupportedError(
+                            f"{field_name} was rejected by the rig backend"
+                        ) from exc
                 readback_mode, readback_passband = await self._client.get_mode()
                 receiver = await self._read_receiver(readback_passband)
+        except ReceiverUnsupportedError:
+            raise
         except RigError as exc:
             self._set_state(
-                RadioState(connected=False, error=str(exc), updated_at=utcnow_iso())
+                replace(
+                    self._state,
+                    connected=False,
+                    frequency_hz=None,
+                    mode=None,
+                    passband_hz=None,
+                    error=str(exc),
+                    updated_at=utcnow_iso(),
+                )
             )
             raise
         self._set_state(
@@ -355,6 +424,7 @@ class RadioService:
                 noise_reduction=receiver.noise_reduction,
                 noise_blanker=receiver.noise_blanker,
                 auto_notch=receiver.auto_notch,
+                capabilities=self._support,
                 updated_at=utcnow_iso(),
                 error=None,
             )
@@ -413,23 +483,113 @@ class RadioService:
     async def _read_receiver(self, passband_hz: int) -> ReceiverState:
         return ReceiverState(
             passband_hz=passband_hz,
-            rf_gain=await self._client.get_rf_gain(),
-            squelch=await self._client.get_squelch(),
-            agc=await self._client.get_agc(),
-            preamp=await self._client.get_preamp(),
-            attenuator_db=await self._client.get_attenuator_db(),
-            noise_reduction=await self._client.get_noise_reduction(),
-            noise_blanker=await self._client.get_noise_blanker(),
-            auto_notch=await self._client.get_auto_notch(),
+            rf_gain=await self._read_optional("rf_gain", self._client.get_rf_gain),
+            squelch=await self._read_optional("squelch", self._client.get_squelch),
+            agc=await self._read_optional("agc", self._client.get_agc),
+            preamp=await self._read_optional("preamp", self._client.get_preamp),
+            attenuator_db=await self._read_optional(
+                "attenuator_db",
+                self._client.get_attenuator_db,
+            ),
+            noise_reduction=await self._read_optional(
+                "noise_reduction",
+                self._client.get_noise_reduction,
+            ),
+            noise_blanker=await self._read_optional(
+                "noise_blanker",
+                self._client.get_noise_blanker,
+            ),
+            auto_notch=await self._read_optional(
+                "auto_notch", self._client.get_auto_notch
+            ),
         )
 
-    async def _read_signal(self) -> SignalState:
-        strength = await self._client.get_strength_db()
+    async def _read_optional(
+        self,
+        field_name: str,
+        getter: Callable[[], Awaitable[_T]],
+    ) -> _T | None:
+        if not self._support.controls[field_name].read:
+            return None
+        try:
+            return await getter()
+        except RigReportError as exc:
+            if exc.code not in {-4, -11}:
+                raise
+            self._downgrade(field_name, read=True)
+            return None
+
+    async def _read_signal(self, previous: SignalState) -> SignalState:
+        if not self._support.signal_meter:
+            strength = None
+        else:
+            try:
+                strength = await self._client.get_strength_db()
+            except RigReportError as exc:
+                if exc.code not in {-4, -11}:
+                    raise
+                self._downgrade_meter("STRENGTH")
+                strength = None
+        overflow = previous.overflow
+        if not self._support.overflow:
+            overflow = None
+        else:
+            try:
+                overflow = await self._client.get_overflow()
+            except RigReportError as exc:
+                if exc.code not in {-4, -11}:
+                    raise
+                self._downgrade_meter("OVF_STATUS")
+                overflow = None
         return SignalState(
             strength_db=strength,
             label=signal_label(strength),
-            overflow=await self._client.get_overflow(),
+            overflow=overflow,
         )
+
+    def _downgrade(
+        self, field_name: str, *, read: bool = False, write: bool = False
+    ) -> None:
+        capabilities = self._raw_capabilities
+        if capabilities is None:
+            return
+        kind, token = capability_token(field_name)
+        if kind == "level":
+            get_levels = capabilities.get_levels - ({token} if read else set())
+            set_levels = capabilities.set_levels - ({token} if read or write else set())
+            capabilities = replace(
+                capabilities, get_levels=get_levels, set_levels=set_levels
+            )
+        elif kind == "function":
+            get_functions = capabilities.get_functions - ({token} if read else set())
+            set_functions = capabilities.set_functions - (
+                {token} if read or write else set()
+            )
+            capabilities = replace(
+                capabilities,
+                get_functions=get_functions,
+                set_functions=set_functions,
+            )
+        self._replace_capabilities(capabilities)
+
+    def _downgrade_meter(self, token: str) -> None:
+        capabilities = self._raw_capabilities
+        if capabilities is None:
+            return
+        if token == "STRENGTH":
+            capabilities = replace(
+                capabilities, get_levels=capabilities.get_levels - {token}
+            )
+        else:
+            capabilities = replace(
+                capabilities, get_functions=capabilities.get_functions - {token}
+            )
+        self._replace_capabilities(capabilities)
+
+    def _replace_capabilities(self, capabilities: RigCapabilities) -> None:
+        self._raw_capabilities = capabilities
+        self._support = self._profile.support(capabilities)
+        self._set_state(replace(self._state, capabilities=self._support))
 
     # -- polling / reconnect ----------------------------------------------
 
@@ -441,7 +601,18 @@ class RadioService:
             if not self._client.connected:
                 try:
                     await self._client.connect()
+                    capabilities = await self._client.discover_capabilities()
+                    self._replace_capabilities(capabilities)
+                    if capabilities.vfo_mode:
+                        raise RigCompatibilityError(
+                            "rigctld VFO mode is unsupported; restart it without -o"
+                        )
+                    if not capabilities.modes:
+                        raise RigCompatibilityError(
+                            "rigctld advertises none of SWLer's AM/USB/LSB/CW modes"
+                        )
                 except RigError as exc:
+                    await self._client.close()
                     await self._poll_failure(exc)
                     continue
                 next_core = next_receiver = next_meter = 0.0
@@ -474,7 +645,7 @@ class RadioService:
                         assert passband is not None
                         receiver = await self._read_receiver(passband)
                     if meter_due:
-                        signal = await self._read_signal()
+                        signal = await self._read_signal(signal)
             except RigError as exc:
                 await self._poll_failure(exc)
                 continue
@@ -501,6 +672,7 @@ class RadioService:
                     noise_blanker=receiver.noise_blanker,
                     auto_notch=receiver.auto_notch,
                     signal=signal,
+                    capabilities=self._support,
                     updated_at=utcnow_iso(),
                 )
             )
@@ -508,7 +680,15 @@ class RadioService:
     async def _poll_failure(self, exc: RigError) -> None:
         """Exponential backoff after every connect *or* read failure."""
         self._set_state(
-            RadioState(connected=False, error=str(exc), updated_at=utcnow_iso())
+            replace(
+                self._state,
+                connected=False,
+                frequency_hz=None,
+                mode=None,
+                passband_hz=None,
+                error=str(exc),
+                updated_at=utcnow_iso(),
+            )
         )
         await asyncio.sleep(self._current_backoff)
         self._current_backoff = min(self._current_backoff * 2, self._backoff_cap)

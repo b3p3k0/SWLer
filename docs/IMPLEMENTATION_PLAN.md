@@ -978,3 +978,42 @@ intentionally unclaimed.
     focus/touch behavior, and visual restraint.
 12. Confirm there is still no band sweep, Hamlib scan command, recording,
     waterfall, raw command path, or transmit control.
+
+## 20. Broader rigctld support
+
+Status: **implemented on `feature/multi-rig-support`; HI pending**.
+
+The verified `ic7300` profile remains the default. A conservative `generic`
+profile supports users who already have a local Hamlib rigctld working in
+normal (non-VFO) protocol mode. SWLer does not configure an unfamiliar radio
+or infer its audio source.
+
+Implementation cards:
+
+1. Add bounded capability discovery (`\chk_vfo`, mode/level/function `?`
+   queries), strict error framing, and receive-only token intersection.
+2. Add verified IC-7300 and generic profiles. Generic tuning sends passband
+   zero for the backend default and never guesses model-specific preamp,
+   attenuator, filter, or overflow mappings.
+3. Publish capability diagnostics, hide unsupported UI, reject unsupported
+   modes before radio writes, and skip those modes when resolving a scan run.
+4. Add `install.sh --external-rigctld`, an app-only service template with no
+   daemon dependency, ownership-safe uninstall, and an adaptive read-only
+   check.
+5. Update the quick user guide and technical contracts; run the full quality,
+   JavaScript, shell, route, receive-only, and file-size gates.
+
+HI acceptance:
+
+1. Confirm the current IC-7300 setup behaves exactly as before, including all
+   filters/controls, signal/OVF, tuning, scan, and uninterrupted audio.
+2. Set `radio_profile = "generic"` against the same daemon and confirm tuning
+   uses the radio-selected default filter while model-specific controls hide.
+3. If another working Hamlib radio is available, run its existing local
+   rigctld, use app-only install, copy the Settings compatibility report, and
+   test every displayed control.
+4. Confirm an unsupported mode is disabled and excluded from scan snapshots.
+5. Confirm `--external-rigctld` neither creates nor manages a daemon unit and
+   uninstall leaves a foreign same-named rigctld unit byte-identical.
+6. Confirm no raw, VFO-mode, PTT, transmit, power, split, keying, or memory
+   command path exists.

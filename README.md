@@ -1,8 +1,9 @@
 # SWLer
 
-A clean, receive-only web interface for shortwave listening with an Icom
-IC-7300. SWLer runs on the computer connected to the radio; phones and desktop
-browsers on your LAN or Tailscale network become simple listening terminals.
+A clean, receive-only web interface for shortwave listening. SWLer has a
+verified Icom IC-7300 setup and can also sit alongside an existing, working
+Hamlib `rigctld` for other radios. Phones and desktop browsers on your LAN or
+Tailscale network become simple listening terminals.
 
 ![SWLer scan interface on desktop and mobile](docs/mockups/v1.3-scan-paused-responsive.png)
 
@@ -20,8 +21,9 @@ cloud service.
 - Shows broadcasts that are on air, up next, or worth watching
 - Scans known catalog channels in sequence with pause, step, dwell, and loop
 - Saves reusable Scan Sets on the server
-- Provides receive filters, RF gain, squelch, AGC, preamp, attenuator, NR, NB,
-  automatic notch, and a simple S-meter
+- Discovers the safe receive features offered by the connected Hamlib backend
+- Provides filters, gain, noise controls, and a signal meter when the radio
+  reports that it supports them
 - Stores your stations, notes, tags, schedules, and hidden records in SQLite
 - Refreshes EiBi schedules only when you ask it to
 - Offers three compact themes, each with light and dark appearances
@@ -31,8 +33,12 @@ scan controls are shared too.
 
 ## Before you start
 
-SWLer currently targets Ubuntu 26.04, Python 3.14, and the IC-7300. It also
-needs:
+SWLer currently targets Ubuntu 26.04 and Python 3.14. The included radio
+service is specifically for the IC-7300. Other radios are welcome when they
+already work through a local, normal-mode Hamlib `rigctld`; SWLer does not
+configure those radios for you.
+
+It also needs:
 
 - Hamlib's `rigctld`
 - FFmpeg with PulseAudio input and MP3 encoding
@@ -86,6 +92,8 @@ handles that.
 
 ## Run at boot
 
+### Included IC-7300 service
+
 Find the radio's stable serial path:
 
 ```bash
@@ -124,8 +132,31 @@ Run the read-only installation check whenever something seems off:
 scripts/check.sh
 ```
 
-`scripts/uninstall.sh` removes only the two user service files. It keeps your
-configuration and station database.
+`scripts/uninstall.sh` removes only SWLer-owned service files. It keeps your
+configuration, station database, and any independently managed rigctld unit.
+
+### Use an existing rigctld
+
+If your radio already works through Hamlib, keep that daemon listening on
+`127.0.0.1:4532` in its normal protocol mode (not `--vfo`). In
+`~/.config/swler/config.toml`, select the conservative profile:
+
+```toml
+rigctld_host = "127.0.0.1"
+rigctld_port = 4532
+radio_profile = "generic"
+```
+
+Prepare only the SWLer service:
+
+```bash
+scripts/install.sh --external-rigctld
+systemctl --user enable --now swler.service
+```
+
+This mode never installs, starts, stops, or overwrites a rigctld service.
+Audio is configured separately with `audio_source`; working radio control does
+not imply that SWLer can guess the correct receive-audio source.
 
 ## Using SWLer
 
@@ -154,6 +185,16 @@ refresh does not resurrect them. User notes and tags survive catalog refreshes.
 The seeded catalog is broad on purpose, but it is still a listening guide—not a
 promise that a transmitter is active or receivable from your location.
 
+The Settings tab reports the selected radio profile, discovered modes, and a
+compatibility level:
+
+- **Verified** — the IC-7300 profile and its known control mappings
+- **Compatible** — generic tuning plus one or more discovered receive features
+- **Tune only** — frequency/mode control, with optional controls hidden
+- **Incompatible** — usually rigctld VFO mode or no shared SWLer mode
+
+Use **Copy compatibility report** when reporting how another radio behaves.
+
 ## Backup
 
 The default database is `~/.local/share/swler/swler.db`:
@@ -180,6 +221,11 @@ journalctl --user -u swler-rigctld.service
 Common limitations:
 
 - An unplugged radio makes `rigctld` retry every 10 seconds. That is expected.
+- Generic support means Hamlib frequency/mode tuning first. Backend-specific
+  filter, preamp, attenuator, and overflow meanings are intentionally not
+  guessed.
+- SWLer and another rigctld client can both change one shared receiver; the
+  latest command wins. Avoid simultaneous automation in two applications.
 - The EiBi refresh uses plain HTTP because the source host's HTTPS certificate
   is not usable. Refresh is manual and failures do not modify the catalog.
 - The S-meter is an approximate Hamlib conversion, not calibrated test gear.

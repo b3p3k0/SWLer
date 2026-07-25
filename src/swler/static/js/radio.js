@@ -42,7 +42,7 @@ function renderHero() {
   }
   const pill = document.getElementById("pill-radio");
   if (radio && radio.connected) {
-    pill.textContent = "IC-7300 connected";
+    pill.textContent = `${radio.capabilities?.profile_label ?? "Radio"} connected`;
     pill.className = "connection connection-ok";
   } else {
     pill.textContent = "Radio disconnected";
@@ -50,9 +50,27 @@ function renderHero() {
   }
   document.getElementById("pill-sse").hidden = store.sse !== "reconnecting";
   const connected = Boolean(radio && radio.connected);
-  for (const button of document.querySelectorAll(".channel-tune, #btn-tune")) {
-    button.disabled = !connected;
+  const availableModes = radio?.capabilities?.modes ?? [];
+  const discovered = Boolean(radio?.capabilities?.discovered);
+  for (const button of document.querySelectorAll(".channel-tune")) {
+    const mode = button.closest("[data-mode]")?.dataset.mode;
+    button.disabled =
+      !connected || (discovered && mode != null && !availableModes.includes(mode));
   }
+  for (const button of document.querySelectorAll("#tune-form .mode")) {
+    button.hidden = discovered && !availableModes.includes(button.dataset.mode);
+    if (button.hidden) button.setAttribute("aria-pressed", "false");
+  }
+  const selectedMode = document.querySelector(
+    '#tune-form .mode[aria-pressed="true"]:not([hidden])',
+  );
+  if (!selectedMode) {
+    const firstMode = document.querySelector("#tune-form .mode:not([hidden])");
+    if (firstMode) firstMode.setAttribute("aria-pressed", "true");
+  }
+  document.getElementById("btn-tune").disabled = !connected || !document.querySelector(
+    '#tune-form .mode[aria-pressed="true"]:not([hidden])',
+  );
   const settings = document.getElementById("set-radio");
   if (settings) {
     settings.textContent =
@@ -74,13 +92,14 @@ export async function tune(frequencyHz, mode, trigger) {
   const status = tuneStatus();
   status.className = "feedback";
   status.textContent = `Tuning ${formatMHz(frequencyHz)} ${mode}…`;
+  const passband = passbandForMode(mode);
   update({
     tuning: {
       generation: null,
       status: "started",
       frequency_hz: frequencyHz,
       mode,
-      passband_hz: passbandForMode(mode),
+      passband_hz: passband,
     },
   });
   // Pending marker on the triggering button only. Buttons stay clickable:
@@ -92,14 +111,12 @@ export async function tune(frequencyHz, mode, trigger) {
     trigger.setAttribute("aria-busy", "true");
   }
   try {
+    const payload = { frequency_hz: frequencyHz, mode };
+    if (passband != null) payload.passband_hz = passband;
     const response = await fetch("/api/tune", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        frequency_hz: frequencyHz,
-        mode,
-        passband_hz: passbandForMode(mode),
-      }),
+      body: JSON.stringify(payload),
     });
     const body = await response.json();
     if (requestToken !== latestLocalTune) return;

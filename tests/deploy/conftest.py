@@ -30,6 +30,7 @@ case "$*" in
     [ "${{SWLER_STUB_QUOTE_DB:-}}" = "1" ] && db="$HOME/da ta/it's.db"
     printf 'host=%s\\nport=%s\\n' "$host" "$port"
     printf 'rigctld_host=%s\\nrigctld_port=4532\\n' "$rig_host"
+    printf 'radio_profile=%s\\n' "${{SWLER_STUB_RADIO_PROFILE:-ic7300}}"
     printf 'db_path=%s\\n' "$db"
     printf 'audio_source=\\nseed_catalog=true\\n'
     ;;

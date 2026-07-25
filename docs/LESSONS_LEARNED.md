@@ -300,3 +300,22 @@ Concise notes from finished work so later cards don't re-solve the same things.
   unconstrained extras install can select a newer compatible transitive package
   than `requirements.lock`; install the lock first and constrain the dev
   install against it.
+
+## Multi-rig support
+
+- **A shared protocol is not a shared control surface.** Hamlib makes
+  frequency/mode tuning portable, but passband, preamp, attenuator, AGC, and
+  overflow semantics still vary. A conservative generic profile plus explicit
+  verified profiles is more honest than pretending every advertised number
+  has the IC-7300 meaning.
+- **Discover capability tokens; do not parse a human report.** The bounded
+  `?` token queries and `\chk_vfo` check have stable framing. `dump_caps` is
+  useful for a person diagnosing a backend, not as a runtime schema.
+- **Unsupported optional work is not a transport outage.** A complete
+  negative `RPRT` reply keeps stream framing aligned. Downgrading only the
+  rejected optional capability prevents one missing meter/control from taking
+  frequency tuning offline.
+- **External ownership must remain external through uninstall.** App-only
+  install is incomplete if the generated app unit still wants rigctld, or if
+  uninstall later stops a same-named foreign unit. Separate templates and an
+  ownership signature keep the lifecycle boundary enforceable.

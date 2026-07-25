@@ -17,6 +17,7 @@ from swler.radio.client import RigError, RigReportError
 from swler.radio.service import (
     RadioService,
     RadioUnavailableError,
+    ReceiverUnsupportedError,
     TuneDisposition,
     TuneResult,
 )
@@ -165,6 +166,10 @@ async def patch_receiver(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RadioUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ReceiverUnsupportedError as exc:
+        raise HTTPException(
+            status_code=409, detail="receiver control unsupported"
+        ) from exc
     except RigReportError as exc:
         if exc.code in {-4, -11}:
             raise HTTPException(

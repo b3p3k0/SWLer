@@ -31,6 +31,8 @@ function savePreference(mode, value) {
 }
 
 export function passbandForMode(mode) {
+  const support = store.radio?.capabilities?.controls?.passband_hz;
+  if (store.radio?.capabilities?.discovered && !support?.write) return null;
   return PASSBANDS[mode]?.[readPreference(mode)] ?? null;
 }
 
@@ -94,6 +96,9 @@ function filterName(mode, passband) {
 
 function renderSignal() {
   const signal = store.radio?.signal;
+  const capabilities = store.radio?.capabilities;
+  document.getElementById("signal-control").hidden =
+    Boolean(capabilities?.discovered) && !capabilities.signal_meter;
   const meter = document.getElementById("signal-meter");
   const fill = document.getElementById("signal-fill");
   const label = document.getElementById("signal-label");
@@ -108,31 +113,75 @@ function renderSignal() {
   overflow.hidden = signal?.overflow !== true;
 }
 
-function setControl(id, value, formatter = (item) => item) {
+function controlSupport(field) {
+  return store.radio?.capabilities?.controls?.[field] ?? {
+    read: false,
+    write: false,
+  };
+}
+
+function setControl(id, field, value, formatter = (item) => item) {
   const control = document.getElementById(id);
   const connected = Boolean(store.radio?.connected);
-  control.disabled = !connected || value == null;
+  const capabilities = store.radio?.capabilities;
+  const support = controlSupport(field);
+  const wrapper = control.closest("[data-receiver-control]");
+  if (wrapper) {
+    wrapper.hidden = Boolean(capabilities?.discovered) && !support.read;
+  }
+  control.disabled = !connected || !support.write || value == null;
   if (value != null) control.value = formatter(value);
+}
+
+function renderCompatibility() {
+  const capabilities = store.radio?.capabilities;
+  const profile = document.getElementById("set-radio-profile");
+  const compatibility = document.getElementById("set-radio-compatibility");
+  const modes = document.getElementById("set-radio-modes");
+  if (profile) profile.textContent = capabilities?.profile_label ?? "—";
+  if (compatibility) {
+    compatibility.textContent = capabilities?.discovered
+      ? capabilities.compatibility.replace("_", " ")
+      : "not discovered";
+  }
+  if (modes) modes.textContent = capabilities?.modes?.join(", ") || "—";
+  const button = document.getElementById("copy-radio-report");
+  if (button) button.disabled = !capabilities?.discovered;
 }
 
 function render() {
   renderSignal();
+  renderCompatibility();
   const radio = store.radio;
   const receiver = radio;
   const mode = radio?.mode;
   const connected = Boolean(radio?.connected);
   const filter = document.getElementById("filter-width");
-  filter.disabled = !connected || !PASSBANDS[mode] || receiver?.passband_hz == null;
+  const filterSupport = controlSupport("passband_hz");
+  const filterWrapper = filter.closest("[data-receiver-control]");
+  if (filterWrapper) {
+    filterWrapper.hidden =
+      Boolean(radio?.capabilities?.discovered) && !filterSupport.write;
+  }
+  filter.disabled =
+    !connected ||
+    !filterSupport.write ||
+    !PASSBANDS[mode] ||
+    receiver?.passband_hz == null;
   if (!filter.disabled) filter.value = filterName(mode, receiver.passband_hz);
 
-  setControl("rf-gain", receiver?.rf_gain, (value) => String(Math.round(value * 100)));
-  setControl("squelch", receiver?.squelch, (value) => String(Math.round(value * 100)));
-  setControl("agc", receiver?.agc);
-  setControl("preamp", receiver?.preamp);
-  setControl("attenuator", receiver?.attenuator_db, String);
-  setControl("noise-reduction", receiver?.noise_reduction);
-  setControl("noise-blanker", receiver?.noise_blanker);
-  setControl("auto-notch", receiver?.auto_notch);
+  setControl("rf-gain", "rf_gain", receiver?.rf_gain, (value) =>
+    String(Math.round(value * 100)),
+  );
+  setControl("squelch", "squelch", receiver?.squelch, (value) =>
+    String(Math.round(value * 100)),
+  );
+  setControl("agc", "agc", receiver?.agc);
+  setControl("preamp", "preamp", receiver?.preamp);
+  setControl("attenuator", "attenuator_db", receiver?.attenuator_db, String);
+  setControl("noise-reduction", "noise_reduction", receiver?.noise_reduction);
+  setControl("noise-blanker", "noise_blanker", receiver?.noise_blanker);
+  setControl("auto-notch", "auto_notch", receiver?.auto_notch);
   if (receiver?.noise_reduction != null) {
     document.getElementById("noise-reduction").checked = receiver.noise_reduction;
   }
@@ -149,6 +198,11 @@ function render() {
   for (const button of document.querySelectorAll(".nudge")) {
     button.disabled = !radio?.connected;
   }
+  const advancedVisible = [...document.querySelectorAll(
+    "#receiver-details [data-receiver-control]",
+  )].some((node) => !node.hidden);
+  document.getElementById("receiver-details").hidden =
+    Boolean(radio?.capabilities?.discovered) && !advancedVisible;
 }
 
 function bindSlider(id, field, label) {
@@ -172,6 +226,23 @@ function bindToggle(id, field) {
   control.addEventListener("change", () => patchReceiver(field, control.checked, control));
 }
 
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.append(area);
+  area.select();
+  const copied = document.execCommand("copy");
+  area.remove();
+  if (!copied) throw new Error("copy unavailable");
+}
+
 export function initReceiver() {
   bindSlider("rf-gain", "rf_gain", "RF gain");
   bindSlider("squelch", "squelch", "Squelch");
@@ -187,6 +258,30 @@ export function initReceiver() {
     if (!mode || !PASSBANDS[mode]) return;
     savePreference(mode, filter.value);
     patchReceiver("passband_hz", PASSBANDS[mode][filter.value], filter);
+  });
+  document.getElementById("copy-radio-report").addEventListener("click", async () => {
+    const status = document.getElementById("radio-report-status");
+    const capabilities = store.radio?.capabilities;
+    if (!capabilities?.discovered) return;
+    const report = JSON.stringify(
+      {
+        swler_radio: {
+          connected: Boolean(store.radio?.connected),
+          endpoint: "configured rigctld",
+          capabilities,
+        },
+      },
+      null,
+      2,
+    );
+    try {
+      await copyText(report);
+      status.className = "feedback ok";
+      status.textContent = "Compatibility report copied.";
+    } catch {
+      status.className = "feedback err";
+      status.textContent = "Could not copy the compatibility report.";
+    }
   });
   subscribe(render);
 }

@@ -10,11 +10,12 @@ log_level = "info"  # one of: critical, error, warning, info, debug, trace
 # Catalog database file. Defaults to ~/.local/share/swler/swler.db when unset.
 # db_path = "~/.local/share/swler/swler.db"
 
-# External rigctld (run as its own service): IC-7300 is Hamlib model 3073,
-# stable /dev/serial/by-id device, 19200 baud, PTT NONE, and WITHOUT --vfo
-# (vfo mode changes the reply framing SWLer parses).
+# rigctld runs separately and must use Hamlib's normal (non-VFO) protocol mode.
+# Keep "ic7300" for SWLer's verified controls, or use "generic" with an
+# already-working rigctld to discover a conservative receive-only feature set.
 rigctld_host = "127.0.0.1"
 rigctld_port = 4532
+radio_profile = "ic7300"  # one of: ic7300, generic
 
 # PipeWire/Pulse capture source for the IC-7300 USB Audio CODEC (receive
 # audio). Re-discover after hardware changes with: pactl list sources short
