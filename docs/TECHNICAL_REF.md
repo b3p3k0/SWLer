@@ -1,8 +1,11 @@
 # SWLer Technical Reference
 
-This document covers architecture, configuration, protocols, data-model
-direction, safety, testing, operations, and licensing. It describes the
-shipped application; planned work is identified explicitly.
+**Release:** 0.1.0
+
+**Scope:** The code paths, contracts, and operating details behind the shipped
+application. For normal installation and use, start with the
+[README](../README.md). The [implementation plan](IMPLEMENTATION_PLAN.md)
+preserves design history; it is not the user manual.
 
 ## Overview
 
@@ -30,6 +33,34 @@ The loop tunes known channels only; native IC-7300/Hamlib band scanning is
 never invoked and is not representable through SWLer.
 
 ## Architecture
+
+At runtime, the browser talks only to SWLer. The app owns catalog and scan
+state, delegates receive commands to loopback-only `rigctld`, and starts FFmpeg
+only while at least one browser is listening.
+
+```text
+ Browser(s)
+    │  HTML / JSON / SSE / MP3
+    ▼
+┌──────────────────────────────────────────────────────────┐
+│ SWLer                                                   │
+│ FastAPI ─ API guards ─ radio/audio/scan services        │
+│    │                       │                    │         │
+│    └──── SQLite catalog ───┘                    │         │
+└───────────────┬────────────────────────────────┬─────────┘
+                │ typed receive commands         │ argv-only process
+                ▼                                ▼
+      rigctld on 127.0.0.1                 FFmpeg / Pulse
+                │                                │
+                └────────── IC-7300 USB ─────────┘
+```
+
+There are three important ownership rules:
+
+1. `RadioService` is the sole owner of radio-command serialization.
+2. `AudioService` is the sole owner of the FFmpeg process and listener queues.
+3. `ScanService` owns one shared ephemeral run; SQLite owns persistent Scan
+   Sets and catalog data.
 
 Current modules (all under `src/swler/`, src layout):
 

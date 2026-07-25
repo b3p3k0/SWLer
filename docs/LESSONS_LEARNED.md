@@ -286,3 +286,13 @@ Concise notes from finished work so later cards don't re-solve the same things.
 - **Listener count is demand, not permission to auto-resume.** Zero listeners
   starts a replaceable grace timer. A returning listener cancels the timer but
   a run already paused stays paused, keeping remote shared state predictable.
+
+## Public 0.1.0 release
+
+- **The README is not a second technical reference.** Public release prep is a
+  useful forcing function: keep everyday setup and operation in the README,
+  and keep protocols, state machines, schemas, and API contracts in
+  `docs/TECHNICAL_REF.md`.
+- **Public metadata must be executable truth.** Package URLs, clone commands,
+  security-reporting links, CI branches, and release tags must all resolve
+  before the handoff claims they do.
