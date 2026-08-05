@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add Category scan: build a live queue from one or more station categories
+- Expand the catalog to 379 channels: 17 international broadcasters, Russian
+  military markers, Korea-focused oddities, WWVH, scheduled pirates, wider
+  pirate watch lists, and music/religious/domestic stations
+- Add region category tags (Africa, Americas, Asia, Europe, Middle East,
+  Oceania) alongside the original vocabulary
+- Add a favicon and accept real Hamlib 4.6.5 wire replies
 - Add a conservative generic Hamlib profile for an existing local rigctld
 - Discover receive modes and optional controls instead of assuming support
 - Adapt tuning, scanning, receiver controls, and diagnostics to the connected rig

@@ -548,10 +548,10 @@ Either way, merged user-owned data remains outside later source updates.
 
 **Bundled content.** On first start (unless `seed_catalog = false`)
 `catalog/seed.py` loads three JSON resources from `swler/data/` via
-`importlib.resources` and inserts 59 stations / 357 analog channels. Each row is keyed
+`importlib.resources` and inserts 68 stations / 379 analog channels. Each row is keyed
 (`stations.source_key` = a canonical project key; channel key `"{hz}:{mode}"`;
 schedule key `"{time}|{days}|{valid_from}|{valid_to}"`), so seeding is
-idempotent. `app_meta['content_version'] = 4` upgrades existing databases
+idempotent. `app_meta['content_version'] = 5` upgrades existing databases
 without a schema migration: missing source-keyed content is added and only
 exactly blank notes are backfilled. Nonblank notes, custom records, user tags,
 hidden state, edited identity/children, and detached station subtrees remain
@@ -568,7 +568,10 @@ tranche of English-language international broadcasters (Voice of Korea, China
 Radio International, BBC World Service, Radio Habana Cuba, and 13 more); and
 the content-version-4 oddities: Shiokaze, Furusato no Kaze, the CNR1
 Firedrake jammer, KCBS Pyongyang, WWVH, and the Priyom-documented Russian
-military markers (The Buzzer S28, The Pip S30, The Squeaky Wheel S32).
+military markers (The Buzzer S28, The Pip S30, The Squeaky Wheel S32). The
+content-version-5 tranche adds music, religious, and domestic broadcasters:
+CFRX Toronto, WRNO, WMLK, the Overcomer Ministry, KNLS, TWR Africa, Channel
+292, IRRS Shortwave, and Radio Delta International.
 EiBi-backed entries are staged from the A26 snapshot through the same parser
 the refresh uses so a fresh-seed refresh is a no-op. Every station carries
 the approved category tags, including the region vocabulary (Africa,
