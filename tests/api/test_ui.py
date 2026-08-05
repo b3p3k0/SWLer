@@ -135,6 +135,9 @@ def test_health_json_unchanged(app_client):
 
 def test_static_assets_served(app_client):
     client, _app = app_client
+    favicon = client.get("/static/favicon.svg")
+    assert favicon.status_code == 200
+    assert "image/svg+xml" in favicon.headers["content-type"]
     css = client.get("/static/css/app.css")
     assert css.status_code == 200
     assert "text/css" in css.headers["content-type"]
@@ -153,6 +156,7 @@ def test_static_assets_served(app_client):
         assert "insertAdjacentHTML" not in js.text
     # No external assets: the page references only local static paths.
     page = client.get("/").text
+    assert '<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">' in page
     assert "http://" not in page.replace("http://testserver", "")
     assert "https://" not in page
 
