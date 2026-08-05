@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections import deque
+from collections.abc import Callable, Collection
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import cast
@@ -36,11 +37,41 @@ def build_quick_queue(
     tag: str | None = None,
     include_watch: bool = False,
 ) -> list[ScanChannel]:
+    return _build_live_queue(
+        conn,
+        now,
+        lambda data: station_matches(data, q=q, tag=tag),
+        include_watch,
+    )
+
+
+def build_category_queue(
+    conn: sqlite3.Connection,
+    *,
+    now: datetime | None = None,
+    tags: Collection[str],
+    include_watch: bool = True,
+) -> list[ScanChannel]:
+    """A live queue over stations carrying any of the requested tags."""
+    wanted = set(tags)
+
+    def matches(data: dict[str, object]) -> bool:
+        return not wanted.isdisjoint(cast("list[str]", data["tags"]))
+
+    return _build_live_queue(conn, now, matches, include_watch)
+
+
+def _build_live_queue(
+    conn: sqlite3.Connection,
+    now: datetime | None,
+    matches: Callable[[dict[str, object]], bool],
+    include_watch: bool,
+) -> list[ScanChannel]:
     instant = datetime.now(UTC) if now is None else now
     by_station: list[list[ScanChannel]] = []
     for station in StationRepository(conn).list_all():
         data = serialize_station(conn, station, instant, include_hidden=False)
-        if not station_matches(data, q=q, tag=tag):
+        if not matches(data):
             continue
         channels = cast("list[dict[str, object]]", data["channels"])
         eligible = [

@@ -264,9 +264,9 @@ function onStoreUpdate() {
 }
 
 export function initStations() {
-  for (const chip of document.querySelectorAll(".chip")) {
+  for (const chip of document.querySelectorAll("#listen-filters .chip")) {
     chip.addEventListener("click", () => {
-      for (const other of document.querySelectorAll(".chip")) {
+      for (const other of document.querySelectorAll("#listen-filters .chip")) {
         other.setAttribute("aria-pressed", "false");
       }
       chip.setAttribute("aria-pressed", "true");

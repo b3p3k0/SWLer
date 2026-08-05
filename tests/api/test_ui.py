@@ -116,6 +116,21 @@ def test_listen_page_shell(app_client):
         "Aviation",
     ):
         assert chip in body
+    # Category-scan chips render for every approved tag, scoped apart from
+    # the directory filter chips.
+    assert 'id="scan-category-tags"' in body
+    assert 'id="listen-filters"' in body
+    for tag in (
+        "International",
+        "Music",
+        "Religious",
+        "Time signals",
+        "Numbers",
+        "Utilities",
+        "Pirates",
+        "Aviation",
+    ):
+        assert f'data-scan-tag="{tag}"' in body
     # All four modes, including CW.
     for mode in ("AM", "USB", "LSB", "CW"):
         assert f'data-mode="{mode}"' in mode or f'data-mode="{mode}"' in body

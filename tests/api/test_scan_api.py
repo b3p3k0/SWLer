@@ -42,6 +42,9 @@ def _catalog(app):
 
         watch = stations.create("Pirate watch", "user")
         watch_one = channels.add(watch.id, 6_925_000, "USB")
+        tags.add_association(
+            watch.id, tags.get_or_create("Pirates").id, "user"
+        )
     return alpha_one, alpha_two, bravo_one, watch_one
 
 
@@ -201,6 +204,31 @@ def test_quick_filters_watch_and_active_replacement(app_client):
     client.post("/api/scan/control", json={"action": "stop"})
 
 
+def test_category_start_unions_tags_and_defaults_to_watch(app_client):
+    client, app = app_client
+    alpha_one, alpha_two, _bravo_one, watch = _catalog(app)
+    _wait_connected(client)
+
+    started = client.post(
+        "/api/scan/start",
+        json=_start_body(
+            source={"kind": "category", "tags": ["International", "Pirates"]}
+        ),
+    )
+    assert started.status_code == 200
+    assert started.json()["queue_length"] == 3
+    client.post("/api/scan/control", json={"action": "stop"})
+
+    pirates_only = _start_body(
+        source={
+            "kind": "category",
+            "tags": ["Pirates"],
+            "include_watch": False,
+        }
+    )
+    assert client.post("/api/scan/start", json=pirates_only).status_code == 409
+
+
 def test_saved_start_missing_empty_hidden_and_order(app_client):
     client, app = app_client
     channels = _catalog(app)
@@ -240,6 +268,10 @@ def test_start_and_control_strict_errors(app_client):
         {"passbands": {"AM": 2400}},
         {"source": {"kind": "quick", "q": "", "unknown": True}},
         {"source": {"kind": "quick", "q": "", "tag": "Nope"}},
+        {"source": {"kind": "category", "tags": []}},
+        {"source": {"kind": "category", "tags": ["Nope"]}},
+        {"source": {"kind": "category", "tags": ["Pirates", "Pirates"]}},
+        {"source": {"kind": "category", "tags": ["Pirates"], "unknown": 1}},
         {"source": {"kind": "set", "scan_set_id": 0}},
         {"unknown": 1},
     ):

@@ -321,3 +321,16 @@ Concise notes from finished work so later cards don't re-solve the same things.
   install is incomplete if the generated app unit still wants rigctld, or if
   uninstall later stops a same-named foreign unit. Separate templates and an
   ownership signature keep the lifecycle boundary enforceable.
+
+## Preconfigured scan lists
+
+- **Scope shared-widget selectors before adding a second instance.** The
+  Listen filter chips were wired with a global `.chip` query; adding
+  category-scan chips would have cross-toggled both rows. Reusing a CSS
+  class for looks is fine, but behavior must bind to a scoped container id
+  (`#listen-filters`, `#scan-category-tags`).
+- **Default include-watch per source kind, not globally.** A Pirates
+  category is all unscheduled watch frequencies; a category scan that
+  defaults watch off resolves empty and looks broken. The API and UI default
+  watch on for category sources while Quick Scan keeps its opt-in default,
+  with separate persisted preferences.

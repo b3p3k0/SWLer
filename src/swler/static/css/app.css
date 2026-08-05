@@ -495,6 +495,9 @@ main {
   gap: 10px;
   padding: 0 0 10px 20px;
 }
+.scan-category-filters {
+  margin: 0 0 10px 20px;
+}
 .scan-launch-grid > label:not(.check-label),
 .scan-set-fields > label:not(.check-label) {
   display: grid;

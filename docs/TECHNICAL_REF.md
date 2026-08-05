@@ -404,7 +404,7 @@ A hidden member remains referenced and is skipped only when a run snapshot is
 built.
 
 **`POST /api/scan/start`** starts the one shared run. The strict source is
-either:
+one of three kinds:
 
 ```json
 {"source":{"kind":"quick","q":"","tag":null,"include_watch":false},
@@ -412,11 +412,16 @@ either:
  "passbands":{"AM":6000,"USB":2400,"LSB":2400,"CW":500}}
 ```
 
+`{"source":{"kind":"category","tags":["Pirates"],"include_watch":true}, ...}`,
 or `{"source":{"kind":"set","scan_set_id":3}, ...}` with the same remaining
 fields. Quick Scan includes currently `on_air` channels and optionally
 unscheduled `watch` channels; it never includes `up_next` or `inactive`.
+A category source resolves the same live snapshot over stations carrying any
+of the named tags; `tags` is a non-empty, duplicate-free subset of the
+approved category vocabulary, and `include_watch` defaults to `true` so
+unscheduled categories such as Pirates resolve without extra flags.
 Station groups are alphabetic and round-robin while frequencies within a
-station are ascending. A saved set keeps explicit order. Both resolve one
+station are ascending. A saved set keeps explicit order. All three resolve one
 immutable snapshot capped at 500 channels and skip modes not advertised by
 the connected rig. Empty resolution or an
 unconfirmed active replacement is 409; missing set is 404; invalid shape,

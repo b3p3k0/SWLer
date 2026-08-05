@@ -12,8 +12,11 @@ const PREFS = {
   dwell: "swler.scan.dwell",
   loop: "swler.scan.loop",
   watch: "swler.scan.include_watch",
+  categoryWatch: "swler.scan.category_watch",
+  categoryTags: "swler.scan.category_tags",
 };
 
+let selectedTags = new Set();
 let selectedSetId = null;
 let creatingSet = false;
 let draftChannelIds = [];
@@ -83,7 +86,33 @@ function sourcePayload() {
       include_watch: $("scan-include-watch").checked,
     };
   }
+  if (value === "category") {
+    return {
+      kind: "category",
+      tags: [...selectedTags],
+      include_watch: $("scan-include-watch").checked,
+    };
+  }
   return { kind: "set", scan_set_id: Number(value) };
+}
+
+function categoryScanChannels(includeWatch) {
+  const states = includeWatch
+    ? new Set(["on_air", "watch"])
+    : new Set(["on_air"]);
+  return store.stations.flatMap((station) => {
+    if (!station.tags.some((tag) => selectedTags.has(tag))) return [];
+    return station.channels.filter((channel) =>
+      states.has(channel.schedule_state)
+    );
+  });
+}
+
+function syncWatchCheckbox() {
+  const category = $("scan-source").value === "category";
+  $("scan-include-watch").checked = category
+    ? safeLocalGet(PREFS.categoryWatch, "true") === "true"
+    : safeLocalGet(PREFS.watch, "false") === "true";
 }
 
 async function request(url, options) {
@@ -224,8 +253,11 @@ function updateProgress() {
 }
 
 function updateLaunch() {
-  const quick = $("scan-source").value === "quick";
-  $("scan-watch-label").hidden = !quick;
+  const value = $("scan-source").value;
+  const quick = value === "quick";
+  const category = value === "category";
+  $("scan-watch-label").hidden = !quick && !category;
+  $("scan-category-tags").hidden = !category;
   let count = 0;
   let summary = "Saved set";
   if (quick) {
@@ -234,6 +266,13 @@ function updateLaunch() {
     const filters = getListenFilters();
     summary = filters.tag || "On air now";
     if (includeWatch) summary += " + Watch";
+  } else if (category) {
+    const includeWatch = $("scan-include-watch").checked;
+    count = categoryScanChannels(includeWatch).length;
+    summary = selectedTags.size
+      ? [...selectedTags].join(", ")
+      : "Pick categories";
+    if (selectedTags.size && includeWatch) summary += " + Watch";
   } else {
     const set = store.scanSets.find(
       (item) => item.id === Number($("scan-source").value),
@@ -256,6 +295,10 @@ function renderSourceOptions() {
   quick.value = "quick";
   quick.textContent = "Quick Scan";
   select.append(quick);
+  const category = document.createElement("option");
+  category.value = "category";
+  category.textContent = "Category scan";
+  select.append(category);
   for (const item of store.scanSets) {
     const option = document.createElement("option");
     option.value = String(item.id);
@@ -574,8 +617,30 @@ function onStoreUpdate() {
 export function initScan() {
   $("scan-dwell").value = safeLocalGet(PREFS.dwell, "15");
   $("scan-loop").checked = safeLocalGet(PREFS.loop, "true") !== "false";
-  $("scan-include-watch").checked =
-    safeLocalGet(PREFS.watch, "false") === "true";
+  const chips = document.querySelectorAll("#scan-category-tags .chip");
+  try {
+    const stored = JSON.parse(safeLocalGet(PREFS.categoryTags, "[]"));
+    const known = new Set(
+      [...chips].map((chip) => chip.dataset.scanTag),
+    );
+    selectedTags = new Set(
+      (Array.isArray(stored) ? stored : []).filter((tag) => known.has(tag)),
+    );
+  } catch {
+    selectedTags = new Set();
+  }
+  for (const chip of chips) {
+    const tag = chip.dataset.scanTag;
+    chip.setAttribute("aria-pressed", String(selectedTags.has(tag)));
+    chip.addEventListener("click", () => {
+      if (selectedTags.has(tag)) selectedTags.delete(tag);
+      else selectedTags.add(tag);
+      chip.setAttribute("aria-pressed", String(selectedTags.has(tag)));
+      safeLocalSet(PREFS.categoryTags, JSON.stringify([...selectedTags]));
+      updateLaunch();
+    });
+  }
+  syncWatchCheckbox();
   $("scan-source").addEventListener("change", () => {
     const selected = store.scanSets.find(
       (item) => item.id === Number($("scan-source").value),
@@ -584,6 +649,7 @@ export function initScan() {
       $("scan-dwell").value = String(selected.dwell_seconds);
       $("scan-loop").checked = selected.loop;
     }
+    syncWatchCheckbox();
     updateLaunch();
   });
   $("scan-dwell").addEventListener("change", () => {
@@ -593,7 +659,10 @@ export function initScan() {
     safeLocalSet(PREFS.loop, String($("scan-loop").checked));
   });
   $("scan-include-watch").addEventListener("change", () => {
-    safeLocalSet(PREFS.watch, String($("scan-include-watch").checked));
+    const pref = $("scan-source").value === "category"
+      ? PREFS.categoryWatch
+      : PREFS.watch;
+    safeLocalSet(pref, String($("scan-include-watch").checked));
     updateLaunch();
   });
   $("scan-start").addEventListener("click", () =>

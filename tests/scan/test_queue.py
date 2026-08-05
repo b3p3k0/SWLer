@@ -10,7 +10,11 @@ from swler.catalog.repositories import (
     StationRepository,
     TagRepository,
 )
-from swler.scan.queue import build_quick_queue, build_saved_queue
+from swler.scan.queue import (
+    build_category_queue,
+    build_quick_queue,
+    build_saved_queue,
+)
 
 
 NOW = datetime(2026, 7, 24, 12, 0, tzinfo=UTC)
@@ -73,6 +77,28 @@ def test_quick_queue_optionally_includes_watch_and_reuses_directory_filters(conn
     )
 
     assert [item.channel_id for item in result] == [watch[0].id]
+
+
+def test_category_queue_unions_tags_and_includes_watch_by_default(conn):
+    _, alpha = _station(
+        conn, "Alpha", [7_200_000], tag="International", scheduled=True
+    )
+    _, pirate = _station(conn, "Night Owl", [6_925_000], tag="Pirates")
+    _station(conn, "Untagged", [5_000_000], scheduled=True)
+
+    result = build_category_queue(
+        conn, now=NOW, tags=["International", "Pirates"]
+    )
+    assert [item.channel_id for item in result] == [alpha[0].id, pirate[0].id]
+
+    on_air_only = build_category_queue(
+        conn,
+        now=NOW,
+        tags=["International", "Pirates"],
+        include_watch=False,
+    )
+    assert [item.channel_id for item in on_air_only] == [alpha[0].id]
+    assert build_category_queue(conn, now=NOW, tags=["Music"]) == []
 
 
 def test_quick_queue_skips_hidden_station_channel_and_inactive_schedule(conn):

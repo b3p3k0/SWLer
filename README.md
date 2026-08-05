@@ -20,6 +20,7 @@ cloud service.
 - Groups a broadcaster's frequencies under one station
 - Shows broadcasts that are on air, up next, or worth watching
 - Scans known catalog channels in sequence with pause, step, dwell, and loop
+- Scans whole categories on demand, such as Pirates or International
 - Saves reusable Scan Sets on the server
 - Discovers the safe receive features offered by the connected Hamlib backend
 - Provides filters, gain, noise controls, and a signal meter when the radio
@@ -175,7 +176,11 @@ The Listen view is split into:
 **Quick Scan** auditions the current on-air results, with optional Watch
 frequencies. It steps through catalog entries rather than sweeping a band.
 Choose a 15, 30, 45, or 60 second dwell; pause on something interesting, step
-back or forward, and resume when ready. **Manage sets** builds named,
+back or forward, and resume when ready. **Category scan** picks one or more
+station categories instead — tap Pirates, Numbers, or International and the
+queue is built from whatever those stations offer right now. Watch
+frequencies are included by default there, so unscheduled pirate watches are
+scannable out of the box. **Manage sets** builds named,
 server-persistent queues from exact station channels.
 
 The **Stations** tab manages custom records and source-backed entries. Custom

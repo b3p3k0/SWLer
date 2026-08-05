@@ -16,7 +16,11 @@ from swler.catalog.repositories import (
     ScanSetNotFoundError,
     ScanSetRepository,
 )
-from swler.scan.queue import build_quick_queue, build_saved_queue
+from swler.scan.queue import (
+    build_category_queue,
+    build_quick_queue,
+    build_saved_queue,
+)
 from swler.scan.service import ScanActiveError, ScanService, ScanStateError
 
 router = APIRouter()
@@ -54,6 +58,26 @@ class QuickSource(BaseModel):
         return value
 
 
+class CategorySource(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    kind: Literal["category"]
+    tags: list[str]
+    include_watch: bool = True
+
+    @field_validator("tags")
+    @classmethod
+    def known_tags(cls, value: list[str]) -> list[str]:
+        if not value:
+            raise ValueError("tags must name at least one category")
+        if len(set(value)) != len(value):
+            raise ValueError("tags must not repeat")
+        for tag in value:
+            if tag not in CATEGORY_TAGS:
+                raise ValueError(f"unknown tag: {tag}")
+        return value
+
+
 class SetSource(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -68,7 +92,9 @@ class SetSource(BaseModel):
         return value
 
 
-ScanSource = Annotated[QuickSource | SetSource, Field(discriminator="kind")]
+ScanSource = Annotated[
+    QuickSource | CategorySource | SetSource, Field(discriminator="kind")
+]
 
 
 class ScanStartBody(BaseModel):
@@ -180,6 +206,12 @@ async def start_scan(body: ScanStartBody, request: Request) -> dict[str, object]
                 conn,
                 q=body.source.q,
                 tag=body.source.tag,
+                include_watch=body.source.include_watch,
+            )
+        elif isinstance(body.source, CategorySource):
+            queue = build_category_queue(
+                conn,
+                tags=body.source.tags,
                 include_watch=body.source.include_watch,
             )
         else:

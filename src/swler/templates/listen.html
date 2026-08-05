@@ -183,6 +183,12 @@
         <button type="button" id="scan-start" class="primary-action">▶ Start scan</button>
         <button type="button" id="scan-manage" class="secondary-action">Manage sets</button>
       </div>
+      <div id="scan-category-tags" class="filters scan-category-filters"
+           role="group" aria-label="Scan categories" hidden>
+        {% for tag in category_tags %}
+        <button type="button" class="chip" data-scan-tag="{{ tag }}" aria-pressed="false">{{ tag }}</button>
+        {% endfor %}
+      </div>
       <p id="scan-launch-status" class="feedback" role="status" aria-live="polite"></p>
     </details>
     <section class="directory" aria-labelledby="directory-title">
@@ -195,7 +201,8 @@
                  placeholder="Search stations or frequencies">
         </label>
       </div>
-      <div class="filters" role="group" aria-label="Filter by category">
+      <div id="listen-filters" class="filters" role="group"
+           aria-label="Filter by category">
         <button class="chip" data-tag="" aria-pressed="true">All</button>
         {% for tag in category_tags %}
         <button class="chip" data-tag="{{ tag }}" aria-pressed="false">{{ tag }}</button>
