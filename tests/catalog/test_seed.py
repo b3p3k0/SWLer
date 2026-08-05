@@ -16,11 +16,11 @@ from swler.catalog.resources import read_json
 from swler.catalog.seed import apply_seed
 from swler.config import Settings
 
-EXPECTED_STATIONS = 48
-EXPECTED_CHANNELS = 282
-PRIYOM_STATIONS = 9
+EXPECTED_STATIONS = 59
+EXPECTED_CHANNELS = 357
+PRIYOM_STATIONS = 12
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-PRIYOM_CHANNELS = 70
+PRIYOM_CHANNELS = 77
 
 
 @pytest.fixture
@@ -50,7 +50,7 @@ def test_seed_populates_broad_analog_catalog(db):
         assert _counts(conn) == (EXPECTED_STATIONS, EXPECTED_CHANNELS)
         assert conn.execute(
             "SELECT value FROM app_meta WHERE key = 'content_version'"
-        ).fetchone()[0] == "3"
+        ).fetchone()[0] == "4"
         assert conn.execute(
             "SELECT value FROM app_meta WHERE key = 'seed_version'"
         ).fetchone()[0] == "1"
@@ -278,6 +278,7 @@ def test_pirate_manifest_has_both_analog_modes_for_each_watch_frequency():
             6975,
         },
         "pirate-watch-na-supplemental": {
+            3375,
             4030,
             4060,
             4185,
@@ -287,17 +288,39 @@ def test_pirate_manifest_has_both_analog_modes_for_each_watch_frequency():
             15070,
         },
         "pirate-watch-eu-48m": {
+            6180,
+            6190,
+            6195,
             6205,
             6210,
             6260,
+            6262,
+            6264,
             6270,
+            6275,
             6280,
             6290,
+            6293,
+            6295,
             6300,
             6320,
             6325,
             6380,
             6400,
+        },
+        "pirate-watch-eu-supplemental": {
+            3940,
+            5140,
+            5775,
+            5790,
+            5800,
+            5810,
+            5840,
+            5870,
+            5880,
+            5940,
+            5945,
+            7640,
         },
     }
     assert by_key.keys() == expected.keys()
@@ -331,6 +354,9 @@ def test_bundled_resources_have_explicit_attribution_and_unique_rows():
             "https://priyom.org/number-stations/other/v21",
             "https://priyom.org/number-stations/other/v32",
             "https://priyom.org/number-stations/digital/hm01",
+            "https://priyom.org/military-stations/russia/the-buzzer",
+            "https://priyom.org/military-stations/russia/the-pip",
+            "https://priyom.org/military-stations/russia/the-squeaky-wheel",
         },
     }
     total_channels = 0

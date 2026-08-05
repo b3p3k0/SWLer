@@ -548,10 +548,10 @@ Either way, merged user-owned data remains outside later source updates.
 
 **Bundled content.** On first start (unless `seed_catalog = false`)
 `catalog/seed.py` loads three JSON resources from `swler/data/` via
-`importlib.resources` and inserts 48 stations / 282 analog channels. Each row is keyed
+`importlib.resources` and inserts 59 stations / 357 analog channels. Each row is keyed
 (`stations.source_key` = a canonical project key; channel key `"{hz}:{mode}"`;
 schedule key `"{time}|{days}|{valid_from}|{valid_to}"`), so seeding is
-idempotent. `app_meta['content_version'] = 3` upgrades existing databases
+idempotent. `app_meta['content_version'] = 4` upgrades existing databases
 without a schema migration: missing source-keyed content is added and only
 exactly blank notes are backfilled. Nonblank notes, custom records, user tags,
 hidden state, edited identity/children, and detached station subtrees remain
@@ -562,14 +562,19 @@ project-curated structure) are required. `seed_priyom.json` (CC BY-NC-SA 4.0)
 is optional and the loader tolerates its absence. The catalog includes current
 EiBi E06/E11/S06/S11a rows; active/likely Priyom E07/M01/M12/M14/V07/V13/V21/
 V32 rows; all 16 HM01 frequencies explicitly marked as an inactive return
-watch; North American/European pirate watch groups; and the content-version-3
+watch; North American/European pirate watch groups (expanded from the HF
+Underground lists, plus two EiBi-scheduled pirates); the content-version-3
 tranche of English-language international broadcasters (Voice of Korea, China
-Radio International, BBC World Service, Radio Habana Cuba, and 13 more),
-staged from the A26 snapshot through the same parser the refresh uses so a
-fresh-seed refresh is a no-op. Every station carries the approved category
-tags, including the region vocabulary (Africa, Americas, Asia, Europe, Middle
-East, Oceania). Uncertain rows have no schedule, so they appear only under
-Watch frequencies. No network is involved.
+Radio International, BBC World Service, Radio Habana Cuba, and 13 more); and
+the content-version-4 oddities: Shiokaze, Furusato no Kaze, the CNR1
+Firedrake jammer, KCBS Pyongyang, WWVH, and the Priyom-documented Russian
+military markers (The Buzzer S28, The Pip S30, The Squeaky Wheel S32).
+EiBi-backed entries are staged from the A26 snapshot through the same parser
+the refresh uses so a fresh-seed refresh is a no-op. Every station carries
+the approved category tags, including the region vocabulary (Africa,
+Americas, Asia, Europe, Middle East, Oceania). Uncertain rows have no
+schedule, so they appear only under Watch frequencies. No network is
+involved.
 
 **Refresh** (`POST /api/sources/eibi/refresh`, `catalog/eibi.py`). Same-origin
 JSON guard, and the body must be **syntactically valid JSON that is exactly

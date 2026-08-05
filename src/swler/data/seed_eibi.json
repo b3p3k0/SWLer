@@ -666,6 +666,98 @@
     17750,
     21720
    ]
+  },
+  "shiokaze": {
+   "aliases": [
+    "Shiokaze"
+   ],
+   "langs": null,
+   "targets": null,
+   "default_mode": "AM",
+   "max_channels": 6,
+   "preferred_khz": [
+    6165,
+    5935,
+    5955,
+    6040
+   ]
+  },
+  "furusato-no-kaze": {
+   "aliases": [
+    "Furusato no Kaze"
+   ],
+   "langs": null,
+   "targets": null,
+   "default_mode": "AM",
+   "max_channels": 4,
+   "preferred_khz": [
+    6110,
+    9705
+   ]
+  },
+  "firedrake": {
+   "aliases": [
+    "CNR1 Jammer/Firedrake"
+   ],
+   "langs": null,
+   "targets": null,
+   "default_mode": "AM",
+   "max_channels": 6,
+   "preferred_khz": [
+    12150,
+    10160,
+    10870,
+    11440
+   ]
+  },
+  "kcbs-pyongyang": {
+   "aliases": [
+    "KCBS Pyongyang"
+   ],
+   "langs": null,
+   "targets": null,
+   "default_mode": "AM",
+   "max_channels": 4,
+   "preferred_khz": []
+  },
+  "wwvh": {
+   "aliases": [
+    "WWVH Hawaii (f.ann.)"
+   ],
+   "langs": null,
+   "targets": null,
+   "default_mode": "AM",
+   "max_channels": 4,
+   "preferred_khz": [
+    2500,
+    5000,
+    10000,
+    15000
+   ]
+  },
+  "radio-nova-int": {
+   "aliases": [
+    "Radio Nova Int,"
+   ],
+   "langs": null,
+   "targets": null,
+   "default_mode": "AM",
+   "max_channels": 2,
+   "preferred_khz": [
+    9530
+   ]
+  },
+  "presidential-pirate": {
+   "aliases": [
+    "Presidential Pirate"
+   ],
+   "langs": null,
+   "targets": null,
+   "default_mode": "AM",
+   "max_channels": 2,
+   "preferred_khz": [
+    9025
+   ]
   }
  },
  "stations": [
@@ -4474,6 +4566,986 @@
        "end_min": 210,
        "valid_from": "2026-03-29",
        "valid_to": "2026-10-24"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "shiokaze",
+   "name": "Shiokaze Sea Breeze",
+   "country": "Japan",
+   "tags": [
+    "International",
+    "Asia"
+   ],
+   "source_url": "http://www.eibispace.de/dx/sked-a26.csv",
+   "verified": "2026-08-05",
+   "notes": "Broadcasts for abductees in North Korea; language rotates daily. Background: https://en.wikipedia.org/wiki/Shiokaze",
+   "channels": [
+    {
+     "hz": 6165000,
+     "mode": "AM",
+     "label": "Sea Breeze to North Korea",
+     "schedules": [
+      {
+       "time": "1300-1330",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 780,
+       "end_min": 810,
+       "valid_from": "2026-04-07",
+       "valid_to": "2026-04-26"
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "We",
+       "days_mask": 4,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-04-07",
+       "valid_to": "2026-04-26"
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "Su",
+       "days_mask": 64,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-04-07",
+       "valid_to": "2026-04-26"
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "Tu,Th",
+       "days_mask": 10,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-04-07",
+       "valid_to": "2026-04-26"
+      },
+      {
+       "time": "1330-1400",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 810,
+       "end_min": 840,
+       "valid_from": "2026-04-07",
+       "valid_to": "2026-04-26"
+      },
+      {
+       "time": "1300-1330",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 780,
+       "end_min": 810,
+       "valid_from": "2026-07-02",
+       "valid_to": null
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "We",
+       "days_mask": 4,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-07-02",
+       "valid_to": null
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "Su",
+       "days_mask": 64,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-07-02",
+       "valid_to": null
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "Tu,Th",
+       "days_mask": 10,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-07-02",
+       "valid_to": null
+      },
+      {
+       "time": "1330-1400",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 810,
+       "end_min": 840,
+       "valid_from": "2026-07-02",
+       "valid_to": null
+      },
+      {
+       "time": "1600-1630",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 960,
+       "end_min": 990,
+       "valid_from": "2026-04-27",
+       "valid_to": "2026-06-02"
+      },
+      {
+       "time": "1600-1700",
+       "days_token": "We",
+       "days_mask": 4,
+       "start_min": 960,
+       "end_min": 1020,
+       "valid_from": "2026-04-27",
+       "valid_to": "2026-06-02"
+      },
+      {
+       "time": "1600-1700",
+       "days_token": "Su",
+       "days_mask": 64,
+       "start_min": 960,
+       "end_min": 1020,
+       "valid_from": "2026-04-27",
+       "valid_to": "2026-06-02"
+      },
+      {
+       "time": "1600-1700",
+       "days_token": "Tu,Th",
+       "days_mask": 10,
+       "start_min": 960,
+       "end_min": 1020,
+       "valid_from": "2026-04-27",
+       "valid_to": "2026-06-02"
+      },
+      {
+       "time": "1630-1700",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 990,
+       "end_min": 1020,
+       "valid_from": "2026-04-27",
+       "valid_to": "2026-06-02"
+      }
+     ]
+    },
+    {
+     "hz": 5935000,
+     "mode": "AM",
+     "label": "Sea Breeze to North Korea",
+     "schedules": [
+      {
+       "time": "1300-1330",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 780,
+       "end_min": 810,
+       "valid_from": "2026-04-27",
+       "valid_to": "2026-06-02"
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "We",
+       "days_mask": 4,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-04-27",
+       "valid_to": "2026-06-02"
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "Su",
+       "days_mask": 64,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-04-27",
+       "valid_to": "2026-06-02"
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "Tu,Th",
+       "days_mask": 10,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-04-27",
+       "valid_to": "2026-06-02"
+      },
+      {
+       "time": "1330-1400",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 810,
+       "end_min": 840,
+       "valid_from": "2026-04-27",
+       "valid_to": "2026-06-02"
+      },
+      {
+       "time": "1600-1630",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 960,
+       "end_min": 990,
+       "valid_from": "2026-05-19",
+       "valid_to": "2026-06-22"
+      },
+      {
+       "time": "1600-1700",
+       "days_token": "We",
+       "days_mask": 4,
+       "start_min": 960,
+       "end_min": 1020,
+       "valid_from": "2026-05-19",
+       "valid_to": "2026-06-22"
+      },
+      {
+       "time": "1600-1700",
+       "days_token": "Su",
+       "days_mask": 64,
+       "start_min": 960,
+       "end_min": 1020,
+       "valid_from": "2026-05-19",
+       "valid_to": "2026-06-22"
+      },
+      {
+       "time": "1600-1700",
+       "days_token": "Tu,Th",
+       "days_mask": 10,
+       "start_min": 960,
+       "end_min": 1020,
+       "valid_from": "2026-05-19",
+       "valid_to": "2026-06-22"
+      },
+      {
+       "time": "1630-1700",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 990,
+       "end_min": 1020,
+       "valid_from": "2026-05-19",
+       "valid_to": "2026-06-22"
+      }
+     ]
+    },
+    {
+     "hz": 5955000,
+     "mode": "AM",
+     "label": "Sea Breeze to North Korea",
+     "schedules": [
+      {
+       "time": "1600-1630",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 960,
+       "end_min": 990,
+       "valid_from": "2026-03-29",
+       "valid_to": "2026-04-06"
+      },
+      {
+       "time": "1600-1700",
+       "days_token": "We",
+       "days_mask": 4,
+       "start_min": 960,
+       "end_min": 1020,
+       "valid_from": "2026-03-29",
+       "valid_to": "2026-04-06"
+      },
+      {
+       "time": "1600-1700",
+       "days_token": "Su",
+       "days_mask": 64,
+       "start_min": 960,
+       "end_min": 1020,
+       "valid_from": "2026-03-29",
+       "valid_to": "2026-04-06"
+      },
+      {
+       "time": "1600-1700",
+       "days_token": "Tu,Th",
+       "days_mask": 10,
+       "start_min": 960,
+       "end_min": 1020,
+       "valid_from": "2026-03-29",
+       "valid_to": "2026-04-06"
+      },
+      {
+       "time": "1630-1700",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 990,
+       "end_min": 1020,
+       "valid_from": "2026-03-29",
+       "valid_to": "2026-04-06"
+      },
+      {
+       "time": "1600-1630",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 960,
+       "end_min": 990,
+       "valid_from": "2026-06-23",
+       "valid_to": "2026-06-30"
+      },
+      {
+       "time": "1600-1700",
+       "days_token": "We",
+       "days_mask": 4,
+       "start_min": 960,
+       "end_min": 1020,
+       "valid_from": "2026-06-23",
+       "valid_to": "2026-06-30"
+      },
+      {
+       "time": "1600-1700",
+       "days_token": "Su",
+       "days_mask": 64,
+       "start_min": 960,
+       "end_min": 1020,
+       "valid_from": "2026-06-23",
+       "valid_to": "2026-06-30"
+      },
+      {
+       "time": "1600-1700",
+       "days_token": "Tu,Th",
+       "days_mask": 10,
+       "start_min": 960,
+       "end_min": 1020,
+       "valid_from": "2026-06-23",
+       "valid_to": "2026-06-30"
+      },
+      {
+       "time": "1630-1700",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 990,
+       "end_min": 1020,
+       "valid_from": "2026-06-23",
+       "valid_to": "2026-06-30"
+      }
+     ]
+    },
+    {
+     "hz": 6040000,
+     "mode": "AM",
+     "label": "Sea Breeze to North Korea",
+     "schedules": [
+      {
+       "time": "1300-1330",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 780,
+       "end_min": 810,
+       "valid_from": "2026-07-02",
+       "valid_to": null
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "We",
+       "days_mask": 4,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-07-02",
+       "valid_to": null
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "Su",
+       "days_mask": 64,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-07-02",
+       "valid_to": null
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "Tu,Th",
+       "days_mask": 10,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-07-02",
+       "valid_to": null
+      },
+      {
+       "time": "1330-1400",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 810,
+       "end_min": 840,
+       "valid_from": "2026-07-02",
+       "valid_to": null
+      },
+      {
+       "time": "1950-2050",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 1190,
+       "end_min": 1250,
+       "valid_from": "2026-06-23",
+       "valid_to": "2026-06-30"
+      }
+     ]
+    },
+    {
+     "hz": 6070000,
+     "mode": "AM",
+     "label": "Sea Breeze to North Korea",
+     "schedules": [
+      {
+       "time": "1300-1330",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 780,
+       "end_min": 810,
+       "valid_from": "2026-06-23",
+       "valid_to": "2026-07-01"
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "We",
+       "days_mask": 4,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-06-23",
+       "valid_to": "2026-07-01"
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "Su",
+       "days_mask": 64,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-06-23",
+       "valid_to": "2026-07-01"
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "Tu,Th",
+       "days_mask": 10,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-06-23",
+       "valid_to": "2026-07-01"
+      },
+      {
+       "time": "1330-1400",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 810,
+       "end_min": 840,
+       "valid_from": "2026-06-23",
+       "valid_to": "2026-07-01"
+      },
+      {
+       "time": "1705-1805",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 1025,
+       "end_min": 1085,
+       "valid_from": "2026-04-07",
+       "valid_to": "2026-04-26"
+      }
+     ]
+    },
+    {
+     "hz": 7295000,
+     "mode": "AM",
+     "label": "Sea Breeze to North Korea",
+     "schedules": [
+      {
+       "time": "1300-1330",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 780,
+       "end_min": 810,
+       "valid_from": "2026-05-19",
+       "valid_to": "2026-06-22"
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "We",
+       "days_mask": 4,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-05-19",
+       "valid_to": "2026-06-22"
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "Su",
+       "days_mask": 64,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-05-19",
+       "valid_to": "2026-06-22"
+      },
+      {
+       "time": "1300-1400",
+       "days_token": "Tu,Th",
+       "days_mask": 10,
+       "start_min": 780,
+       "end_min": 840,
+       "valid_from": "2026-05-19",
+       "valid_to": "2026-06-22"
+      },
+      {
+       "time": "1330-1400",
+       "days_token": "156",
+       "days_mask": 49,
+       "start_min": 810,
+       "end_min": 840,
+       "valid_from": "2026-05-19",
+       "valid_to": "2026-06-22"
+      },
+      {
+       "time": "1405-1435",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 845,
+       "end_min": 875,
+       "valid_from": "2026-04-07",
+       "valid_to": "2026-04-26"
+      },
+      {
+       "time": "1405-1435",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 845,
+       "end_min": 875,
+       "valid_from": "2026-07-01",
+       "valid_to": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "furusato-no-kaze",
+   "name": "Furusato no Kaze",
+   "country": "Japan",
+   "tags": [
+    "International",
+    "Asia"
+   ],
+   "source_url": "http://www.eibispace.de/dx/sked-a26.csv",
+   "verified": "2026-08-05",
+   "notes": "Japanese government broadcast to North Korea. Background: https://en.wikipedia.org/wiki/Furusato_no_Kaze",
+   "channels": [
+    {
+     "hz": 6110000,
+     "mode": "AM",
+     "label": "To North Korea (Japanese)",
+     "schedules": [
+      {
+       "time": "1600-1630",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 960,
+       "end_min": 990,
+       "valid_from": "2026-03-29",
+       "valid_to": "2026-10-24"
+      },
+      {
+       "time": "1700-1730",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 1020,
+       "end_min": 1050,
+       "valid_from": "2026-03-29",
+       "valid_to": "2026-10-24"
+      }
+     ]
+    },
+    {
+     "hz": 9705000,
+     "mode": "AM",
+     "label": "To North Korea (Japanese)",
+     "schedules": [
+      {
+       "time": "1330-1357",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 810,
+       "end_min": 837,
+       "valid_from": null,
+       "valid_to": null
+      },
+      {
+       "time": "1430-1500",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 870,
+       "end_min": 900,
+       "valid_from": "2026-03-29",
+       "valid_to": "2026-10-24"
+      }
+     ]
+    },
+    {
+     "hz": 9455000,
+     "mode": "AM",
+     "label": "To North Korea (Japanese)",
+     "schedules": [
+      {
+       "time": "1330-1400",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 810,
+       "end_min": 840,
+       "valid_from": "2026-03-29",
+       "valid_to": "2026-10-24"
+      }
+     ]
+    },
+    {
+     "hz": 9685000,
+     "mode": "AM",
+     "label": "To North Korea (Japanese)",
+     "schedules": [
+      {
+       "time": "1430-1500",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 870,
+       "end_min": 900,
+       "valid_from": "2026-03-29",
+       "valid_to": "2026-10-24"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "firedrake",
+   "name": "CNR1 Firedrake Jammer",
+   "country": "China",
+   "tags": [
+    "Utilities",
+    "Asia"
+   ],
+   "source_url": "http://www.eibispace.de/dx/sked-a26.csv",
+   "verified": "2026-08-05",
+   "notes": "Chinese jammer playing orchestral music over target stations. Background: https://en.wikipedia.org/wiki/Radio_jamming_in_China",
+   "channels": [
+    {
+     "hz": 12150000,
+     "mode": "AM",
+     "label": "Firedrake jammer music loop",
+     "schedules": [
+      {
+       "time": "1100-1200",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 660,
+       "end_min": 720,
+       "valid_from": "2026-03-29",
+       "valid_to": "2026-10-24"
+      },
+      {
+       "time": "1200-1300",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 720,
+       "end_min": 780,
+       "valid_from": "2026-03-29",
+       "valid_to": "2026-10-24"
+      },
+      {
+       "time": "2130-1700",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 1290,
+       "end_min": 1020,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    },
+    {
+     "hz": 10160000,
+     "mode": "AM",
+     "label": "Firedrake jammer music loop",
+     "schedules": [
+      {
+       "time": "2100-1700",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 1260,
+       "end_min": 1020,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    },
+    {
+     "hz": 10870000,
+     "mode": "AM",
+     "label": "Firedrake jammer music loop",
+     "schedules": [
+      {
+       "time": "2100-1700",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 1260,
+       "end_min": 1020,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    },
+    {
+     "hz": 11440000,
+     "mode": "AM",
+     "label": "Firedrake jammer music loop",
+     "schedules": [
+      {
+       "time": "2000-1700",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 1200,
+       "end_min": 1020,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    },
+    {
+     "hz": 7600000,
+     "mode": "AM",
+     "label": "Firedrake jammer music loop",
+     "schedules": [
+      {
+       "time": "0200-0100",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 120,
+       "end_min": 60,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    },
+    {
+     "hz": 11500000,
+     "mode": "AM",
+     "label": "Firedrake jammer music loop",
+     "schedules": [
+      {
+       "time": "2000-1700",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 1200,
+       "end_min": 1020,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "kcbs-pyongyang",
+   "name": "KCBS Pyongyang",
+   "country": "North Korea",
+   "tags": [
+    "Asia"
+   ],
+   "source_url": "http://www.eibispace.de/dx/sked-a26.csv",
+   "verified": "2026-08-05",
+   "notes": "North Korean domestic radio. Background: https://en.wikipedia.org/wiki/Korean_Central_Broadcasting_Station",
+   "channels": [
+    {
+     "hz": 3250000,
+     "mode": "AM",
+     "label": "Korean home service",
+     "schedules": [
+      {
+       "time": "1950-1800",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 1190,
+       "end_min": 1080,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    },
+    {
+     "hz": 3959000,
+     "mode": "AM",
+     "label": "Korean home service",
+     "schedules": [
+      {
+       "time": "1950-1800",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 1190,
+       "end_min": 1080,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    },
+    {
+     "hz": 6100000,
+     "mode": "AM",
+     "label": "Korean home service",
+     "schedules": [
+      {
+       "time": "1950-1800",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 1190,
+       "end_min": 1080,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    },
+    {
+     "hz": 11680000,
+     "mode": "AM",
+     "label": "Korean home service",
+     "schedules": [
+      {
+       "time": "1950-1800",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 1190,
+       "end_min": 1080,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "wwvh",
+   "name": "WWVH Hawaii",
+   "country": "United States",
+   "tags": [
+    "Time signals"
+   ],
+   "source_url": "http://www.eibispace.de/dx/sked-a26.csv",
+   "verified": "2026-08-05",
+   "notes": "NIST time station, female announcer (WWV pair). Official site: https://www.nist.gov/pml/time-and-frequency-division",
+   "channels": [
+    {
+     "hz": 2500000,
+     "mode": "AM",
+     "label": "Time/frequency standard",
+     "schedules": [
+      {
+       "time": "0000-2400",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 0,
+       "end_min": 1440,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    },
+    {
+     "hz": 5000000,
+     "mode": "AM",
+     "label": "Time/frequency standard",
+     "schedules": [
+      {
+       "time": "0000-2400",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 0,
+       "end_min": 1440,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    },
+    {
+     "hz": 10000000,
+     "mode": "AM",
+     "label": "Time/frequency standard",
+     "schedules": [
+      {
+       "time": "0000-2400",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 0,
+       "end_min": 1440,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    },
+    {
+     "hz": 15000000,
+     "mode": "AM",
+     "label": "Time/frequency standard",
+     "schedules": [
+      {
+       "time": "0000-2400",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 0,
+       "end_min": 1440,
+       "valid_from": null,
+       "valid_to": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "radio-nova-int",
+   "name": "Radio Nova International",
+   "country": "United Kingdom",
+   "tags": [
+    "Pirates",
+    "Europe"
+   ],
+   "source_url": "http://www.eibispace.de/dx/sked-a26.csv",
+   "verified": "2026-08-05",
+   "notes": "Sunday Europirate listed with a schedule in EiBi A26. Source: http://www.eibispace.de/dx/sked-a26.csv",
+   "channels": [
+    {
+     "hz": 9530000,
+     "mode": "AM",
+     "label": "English, Sundays",
+     "schedules": [
+      {
+       "time": "1000-1600",
+       "days_token": "Su",
+       "days_mask": 64,
+       "start_min": 600,
+       "end_min": 960,
+       "valid_from": "2026-04-05",
+       "valid_to": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "presidential-pirate",
+   "name": "Presidential Pirate",
+   "country": "United States",
+   "tags": [
+    "Pirates",
+    "Americas"
+   ],
+   "source_url": "http://www.eibispace.de/dx/sked-a26.csv",
+   "verified": "2026-08-05",
+   "notes": "North American pirate listed with a schedule in EiBi A26. Source: http://www.eibispace.de/dx/sked-a26.csv",
+   "channels": [
+    {
+     "hz": 9025000,
+     "mode": "AM",
+     "label": "English",
+     "schedules": [
+      {
+       "time": "1500-2100",
+       "days_token": "",
+       "days_mask": 127,
+       "start_min": 900,
+       "end_min": 1260,
+       "valid_from": null,
+       "valid_to": null
       }
      ]
     }

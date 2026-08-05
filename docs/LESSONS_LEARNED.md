@@ -347,3 +347,13 @@ Concise notes from finished work so later cards don't re-solve the same things.
   re-verify "absent" findings against the current file before repeating
   them. Per-station `verified` dates plus a file-level marker (asserted
   `station <= meta`) record when each claim was last checked.
+- **Some real stations cannot be represented and that is fine.** FRS Holland
+  broadcasts on single calendar dates and Radio YHWH is marked `irr` — both
+  day-token families the parser deliberately excludes, so their selectors
+  would stage empty and drag down the refresh plausibility floor. Skip them
+  rather than bending the grammar; note why here so nobody re-tries.
+- **Represent day/night frequency splits as watch rows.** The Pip and
+  Squeaky Wheel switch frequencies seasonally at varying times; a fabricated
+  schedule would claim on-air knowledge the source does not give. Continuous
+  markers (The Buzzer) get a real 24/7 schedule; seasonal splits stay
+  unscheduled.

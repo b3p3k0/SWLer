@@ -1,115 +1,726 @@
 {
-  "meta": {
-    "source": "HF Underground pirate-listening frequency references, curated into watch groups by SWLer",
-    "source_urls": [
-      "https://www.hfunderground.com/wiki/index.php/List_of_Pirate_Radio_Frequencies",
-      "https://www.hfunderground.com/wiki/index.php/Where_Can_I_Find_Pirate_Activity"
-    ],
-    "license": "Frequency facts are attributed to HF Underground. The project-original selection and JSON structure are GPL-3.0-only.",
-    "verified": "2026-07-23",
-    "note": "Watch frequencies do not imply a transmission is active, legal, or receivable. AM and USB rows are intentionally provided for every frequency so the listener can try either common analog mode without a per-frequency mode claim."
-  },
-  "stations": [
+ "meta": {
+  "source": "HF Underground pirate-listening frequency references, curated into watch groups by SWLer",
+  "source_urls": [
+   "https://www.hfunderground.com/wiki/index.php/List_of_Pirate_Radio_Frequencies",
+   "https://www.hfunderground.com/wiki/index.php/Where_Can_I_Find_Pirate_Activity"
+  ],
+  "license": "Frequency facts are attributed to HF Underground. The project-original selection and JSON structure are GPL-3.0-only.",
+  "verified": "2026-08-05",
+  "note": "Watch frequencies do not imply a transmission is active, legal, or receivable. AM and USB rows are intentionally provided for every frequency so the listener can try either common analog mode without a per-frequency mode claim."
+ },
+ "stations": [
+  {
+   "key": "pirate-watch",
+   "name": "North America pirate watch — 43 m",
+   "country": null,
+   "tags": [
+    "Pirates"
+   ],
+   "source_url": "https://www.hfunderground.com/wiki/index.php/List_of_Pirate_Radio_Frequencies",
+   "verified": "2026-07-23",
+   "notes": "Unscheduled North American 43 metre watch frequencies. Try AM or USB; a saved row is not an on-air claim. Listening guide: https://www.hfunderground.com/wiki/index.php/List_of_Pirate_Radio_Frequencies",
+   "channels": [
     {
-      "key": "pirate-watch",
-      "name": "North America pirate watch — 43 m",
-      "country": null,
-      "tags": ["Pirates"],
-      "source_url": "https://www.hfunderground.com/wiki/index.php/List_of_Pirate_Radio_Frequencies",
-      "verified": "2026-07-23",
-      "notes": "Unscheduled North American 43 metre watch frequencies. Try AM or USB; a saved row is not an on-air claim. Listening guide: https://www.hfunderground.com/wiki/index.php/List_of_Pirate_Radio_Frequencies",
-      "channels": [
-        {"hz": 6875000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6875000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6880000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6880000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6885000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6885000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6900000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6900000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6915000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6915000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6920000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6920000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6925000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6925000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6930000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6930000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6935000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6935000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6940000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6940000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6945000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6945000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6950000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6950000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6955000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6955000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6960000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6960000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6970000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6970000, "mode": "USB", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6975000, "mode": "AM", "label": "NA 43 m watch", "schedules": []},
-        {"hz": 6975000, "mode": "USB", "label": "NA 43 m watch", "schedules": []}
-      ]
+     "hz": 6875000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
     },
     {
-      "key": "pirate-watch-na-supplemental",
-      "name": "North America pirate watch — supplemental",
-      "country": null,
-      "tags": ["Pirates"],
-      "source_url": "https://www.hfunderground.com/wiki/index.php/Where_Can_I_Find_Pirate_Activity",
-      "verified": "2026-07-23",
-      "notes": "Unscheduled supplemental North American pirate-watch frequencies outside the primary 43 metre group. Listening guide: https://www.hfunderground.com/wiki/index.php/Where_Can_I_Find_Pirate_Activity",
-      "channels": [
-        {"hz": 4030000, "mode": "AM", "label": "NA supplemental watch", "schedules": []},
-        {"hz": 4030000, "mode": "USB", "label": "NA supplemental watch", "schedules": []},
-        {"hz": 4060000, "mode": "AM", "label": "NA supplemental watch", "schedules": []},
-        {"hz": 4060000, "mode": "USB", "label": "NA supplemental watch", "schedules": []},
-        {"hz": 4185000, "mode": "AM", "label": "NA supplemental watch", "schedules": []},
-        {"hz": 4185000, "mode": "USB", "label": "NA supplemental watch", "schedules": []},
-        {"hz": 5100000, "mode": "AM", "label": "NA supplemental watch", "schedules": []},
-        {"hz": 5100000, "mode": "USB", "label": "NA supplemental watch", "schedules": []},
-        {"hz": 5185000, "mode": "AM", "label": "NA supplemental watch", "schedules": []},
-        {"hz": 5185000, "mode": "USB", "label": "NA supplemental watch", "schedules": []},
-        {"hz": 5200000, "mode": "AM", "label": "NA supplemental watch", "schedules": []},
-        {"hz": 5200000, "mode": "USB", "label": "NA supplemental watch", "schedules": []},
-        {"hz": 15070000, "mode": "AM", "label": "NA supplemental watch", "schedules": []},
-        {"hz": 15070000, "mode": "USB", "label": "NA supplemental watch", "schedules": []}
-      ]
+     "hz": 6875000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
     },
     {
-      "key": "pirate-watch-eu-48m",
-      "name": "Europe pirate watch — 48 m",
-      "country": null,
-      "tags": ["Pirates"],
-      "source_url": "https://www.hfunderground.com/wiki/index.php/List_of_Pirate_Radio_Frequencies",
-      "verified": "2026-07-23",
-      "notes": "Unscheduled European 48 metre watch frequencies. Transatlantic reception depends strongly on darkness and propagation. Listening guide: https://www.hfunderground.com/wiki/index.php/List_of_Pirate_Radio_Frequencies",
-      "channels": [
-        {"hz": 6205000, "mode": "AM", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6205000, "mode": "USB", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6210000, "mode": "AM", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6210000, "mode": "USB", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6260000, "mode": "AM", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6260000, "mode": "USB", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6270000, "mode": "AM", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6270000, "mode": "USB", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6280000, "mode": "AM", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6280000, "mode": "USB", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6290000, "mode": "AM", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6290000, "mode": "USB", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6300000, "mode": "AM", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6300000, "mode": "USB", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6320000, "mode": "AM", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6320000, "mode": "USB", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6325000, "mode": "AM", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6325000, "mode": "USB", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6380000, "mode": "AM", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6380000, "mode": "USB", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6400000, "mode": "AM", "label": "EU 48 m watch", "schedules": []},
-        {"hz": 6400000, "mode": "USB", "label": "EU 48 m watch", "schedules": []}
-      ]
+     "hz": 6880000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6880000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6885000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6885000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6900000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6900000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6915000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6915000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6920000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6920000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6925000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6925000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6930000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6930000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6935000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6935000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6940000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6940000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6945000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6945000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6950000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6950000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6955000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6955000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6960000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6960000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6970000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6970000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6975000,
+     "mode": "AM",
+     "label": "NA 43 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6975000,
+     "mode": "USB",
+     "label": "NA 43 m watch",
+     "schedules": []
     }
-  ]
+   ]
+  },
+  {
+   "key": "pirate-watch-na-supplemental",
+   "name": "North America pirate watch — supplemental",
+   "country": null,
+   "tags": [
+    "Pirates"
+   ],
+   "source_url": "https://www.hfunderground.com/wiki/index.php/Where_Can_I_Find_Pirate_Activity",
+   "verified": "2026-08-05",
+   "notes": "Unscheduled supplemental North American pirate-watch frequencies outside the primary 43 metre group. Listening guide: https://www.hfunderground.com/wiki/index.php/Where_Can_I_Find_Pirate_Activity",
+   "channels": [
+    {
+     "hz": 4030000,
+     "mode": "AM",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 4030000,
+     "mode": "USB",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 4060000,
+     "mode": "AM",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 4060000,
+     "mode": "USB",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 4185000,
+     "mode": "AM",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 4185000,
+     "mode": "USB",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 5100000,
+     "mode": "AM",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 5100000,
+     "mode": "USB",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 5185000,
+     "mode": "AM",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 5185000,
+     "mode": "USB",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 5200000,
+     "mode": "AM",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 5200000,
+     "mode": "USB",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 15070000,
+     "mode": "AM",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 15070000,
+     "mode": "USB",
+     "label": "NA supplemental watch",
+     "schedules": []
+    },
+    {
+     "hz": 3375000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 3375000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    }
+   ]
+  },
+  {
+   "key": "pirate-watch-eu-48m",
+   "name": "Europe pirate watch — 48 m",
+   "country": null,
+   "tags": [
+    "Pirates"
+   ],
+   "source_url": "https://www.hfunderground.com/wiki/index.php/List_of_Pirate_Radio_Frequencies",
+   "verified": "2026-08-05",
+   "notes": "Unscheduled European 48 metre watch frequencies. Transatlantic reception depends strongly on darkness and propagation. Listening guide: https://www.hfunderground.com/wiki/index.php/List_of_Pirate_Radio_Frequencies",
+   "channels": [
+    {
+     "hz": 6205000,
+     "mode": "AM",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6205000,
+     "mode": "USB",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6210000,
+     "mode": "AM",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6210000,
+     "mode": "USB",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6260000,
+     "mode": "AM",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6260000,
+     "mode": "USB",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6270000,
+     "mode": "AM",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6270000,
+     "mode": "USB",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6280000,
+     "mode": "AM",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6280000,
+     "mode": "USB",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6290000,
+     "mode": "AM",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6290000,
+     "mode": "USB",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6300000,
+     "mode": "AM",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6300000,
+     "mode": "USB",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6320000,
+     "mode": "AM",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6320000,
+     "mode": "USB",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6325000,
+     "mode": "AM",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6325000,
+     "mode": "USB",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6380000,
+     "mode": "AM",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6380000,
+     "mode": "USB",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6400000,
+     "mode": "AM",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6400000,
+     "mode": "USB",
+     "label": "EU 48 m watch",
+     "schedules": []
+    },
+    {
+     "hz": 6180000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6180000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6190000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6190000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6195000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6195000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6262000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6262000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6264000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6264000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6275000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6275000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6293000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6293000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6295000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 6295000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    }
+   ]
+  },
+  {
+   "key": "pirate-watch-eu-supplemental",
+   "name": "Europe pirate watch — supplemental",
+   "country": null,
+   "tags": [
+    "Pirates"
+   ],
+   "source_url": "https://www.hfunderground.com/wiki/index.php/List_of_Pirate_Radio_Frequencies",
+   "verified": "2026-08-05",
+   "notes": "European shortwave pirate frequencies outside the 48 m band, from https://www.hfunderground.com/wiki/index.php/List_of_Pirate_Radio_Frequencies",
+   "channels": [
+    {
+     "hz": 3940000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 3940000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5140000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5140000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5775000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5775000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5790000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5790000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5800000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5800000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5810000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5810000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5840000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5840000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5870000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5870000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5880000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5880000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5940000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5940000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5945000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 5945000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 7640000,
+     "mode": "AM",
+     "label": null,
+     "schedules": []
+    },
+    {
+     "hz": 7640000,
+     "mode": "USB",
+     "label": null,
+     "schedules": []
+    }
+   ]
+  }
+ ]
 }

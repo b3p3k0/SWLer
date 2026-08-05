@@ -23,7 +23,7 @@ from swler.catalog.repositories import (
 )
 
 _LEGACY_SEED_VERSION = "1"
-_CONTENT_VERSION = 3
+_CONTENT_VERSION = 4
 _RESOURCES = (
     ("seed_eibi.json", "eibi", True),
     ("seed_hfu.json", "user", True),
