@@ -309,7 +309,9 @@ Concise notes from finished work so later cards don't re-solve the same things.
   verified profiles is more honest than pretending every advertised number
   has the IC-7300 meaning.
 - **Discover capability tokens; do not parse a human report.** The bounded
-  `?` token queries and `\chk_vfo` check have stable framing. `dump_caps` is
+  `?` token queries and `\chk_vfo` check have documented, bounded replies.
+  Test their raw wire bytes: `\chk_vfo` returns a bare `0`/`1`, while some
+  Hamlib versions add an empty separator to capability lists. `dump_caps` is
   useful for a person diagnosing a backend, not as a runtime schema.
 - **Unsupported optional work is not a transport outage.** A complete
   negative `RPRT` reply keeps stream framing aligned. Downgrading only the

@@ -189,6 +189,13 @@ capability queries:
 | `+L ?` / `+l ?` | settable/readable level tokens |
 | `+U ?` / `+u ?` | settable/readable function tokens |
 
+Unlike Extended Response Protocol replies, `\chk_vfo` returns one bare
+ASCII line: `0` for single-VFO command framing or `1` for explicit VFO
+framing. Capability-list replies are otherwise parsed strictly, with one
+narrow compatibility exception: Hamlib 4.6.5 may insert an empty separator
+record before `RPRT` (observed with `+l ?`). Empty records are ignored only
+for the five `?` capability queries; an entirely empty list remains valid.
+
 Advertised tokens are intersected with SWLer's closed allowlist; transmit
 tokens never enter the application capability model. Runtime discovery does
 not parse `dump_caps`: Hamlib documents that output as human-oriented and not

@@ -42,6 +42,7 @@ _SET_LEVELS = frozenset({"RF", "SQL", "AGC", "PREAMP", "ATT"})
 _GET_LEVELS = _SET_LEVELS | {"STRENGTH"}
 _SET_FUNCTIONS = frozenset({"NR", "NB", "ANF"})
 _GET_FUNCTIONS = _SET_FUNCTIONS | {"OVF_STATUS"}
+_CAPABILITY_QUERY_COMMANDS = frozenset({"M", "L", "l", "U", "u"})
 _MAX_REPLY_LINES = 8
 _LINE_LIMIT = 1024
 
@@ -213,14 +214,10 @@ class RigctldClient:
         except UnicodeDecodeError as exc:
             self._discard()
             raise RigProtocolError("non-ASCII VFO-mode reply") from exc
-        normalized = line.replace(":", " ").split()
-        if len(normalized) != 2 or normalized[0].casefold() != "chkvfo":
-            self._discard()
-            raise RigProtocolError(f"malformed VFO-mode reply: {line!r}")
-        if normalized[1] not in {"0", "1"}:
+        if line not in {"0", "1"}:
             self._discard()
             raise RigProtocolError(f"invalid VFO-mode status: {line!r}")
-        return normalized[1] == "1"
+        return line == "1"
 
     async def _query_tokens(self, command: str) -> frozenset[str]:
         values = await self._request(command, ("?",))
@@ -433,6 +430,12 @@ def _parse_reply(
             raise RigProtocolError("error reply contained unexpected value lines")
         raise RigReportError(code)
     value_lines = lines[1:-1]
+    if command in _CAPABILITY_QUERY_COMMANDS and args == ("?",):
+        # Hamlib 4.6.5 can emit an empty separator record in capability-list
+        # replies (observed for get_level). An entirely empty advertised list
+        # is still one valid empty value. Keep all ordinary replies strict.
+        nonempty_lines = [line for line in value_lines if line]
+        value_lines = nonempty_lines or [""]
     if len(value_lines) != len(labels):
         raise RigProtocolError(
             f"expected {len(labels)} value lines, got {len(value_lines)}"
@@ -501,9 +504,7 @@ def _validate_wire_request(
                 and (passband == 0 or passband in FILTER_PRESETS_HZ[mode])
             ):
                 return ()
-    if command == "M" and args == ("?",):
-        return (None,)
-    if command in {"L", "l", "U", "u"} and args == ("?",):
+    if command in _CAPABILITY_QUERY_COMMANDS and args == ("?",):
         return (None,)
     if command == "l" and len(args) == 1 and args[0] in _GET_LEVELS:
         return (None,)

@@ -68,6 +68,15 @@ async def test_vfo_mode_is_reported_without_changing_it(fake):
     await client.close()
 
 
+async def test_vfo_mode_rejects_labeled_reply_and_discards_connection(fake):
+    fake.vfo_reply = b"ChkVFO: 0\n"
+    client = _client(fake)
+    await client.connect()
+    with pytest.raises(RigProtocolError, match="invalid VFO-mode status"):
+        await client.check_vfo_mode()
+    assert client.connected is False
+
+
 async def test_receive_control_round_trips_and_hamlib_mappings(fake):
     client = _client(fake)
     await client.connect()

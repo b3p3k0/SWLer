@@ -56,6 +56,7 @@ class FakeRig:
         self.strength_db = -24
         self.overflow = False
         self.vfo_mode = False
+        self.vfo_reply: bytes | None = None
         self.modes = {"AM", "CW", "USB", "LSB"}
         self.get_levels = {"RF", "SQL", "AGC", "PREAMP", "ATT", "STRENGTH"}
         self.set_levels = {"RF", "SQL", "AGC", "PREAMP", "ATT"}
@@ -117,7 +118,10 @@ class FakeRig:
 
     async def _respond(self, line: str, writer: asyncio.StreamWriter) -> None:
         if line == "\\chk_vfo":
-            writer.write(f"ChkVFO: {int(self.vfo_mode)}\n".encode())
+            reply = self.vfo_reply
+            if reply is None:
+                reply = f"{int(self.vfo_mode)}\n".encode()
+            writer.write(reply)
             await writer.drain()
             return
         command = line[1] if line.startswith("+") and len(line) > 1 else ""
@@ -193,7 +197,7 @@ class FakeRig:
             token = line.split()[1]
             if token == "?":
                 return (
-                    f"get_level: ?\n{' '.join(sorted(self.get_levels))}\nRPRT 0\n"
+                    f"get_level: ?\n{' '.join(sorted(self.get_levels))}\n\nRPRT 0\n"
                 )
             values = {
                 "RF": self.rf_gain,
