@@ -1,5 +1,7 @@
 """Listen page shell and static assets."""
 
+from swler.catalog.models import CATEGORY_TAGS
+
 _FORBIDDEN = (
     "waterfall",
     "ptt",
@@ -104,32 +106,13 @@ def test_listen_page_shell(app_client):
     # The dead toast container is gone.
     assert 'id="messages"' not in body
     # All approved category chips, plus All.
-    for chip in (
-        "All",
-        "International",
-        "Music",
-        "Religious",
-        "Time signals",
-        "Numbers",
-        "Utilities",
-        "Pirates",
-        "Aviation",
-    ):
-        assert chip in body
+    assert "All" in body
     # Category-scan chips render for every approved tag, scoped apart from
     # the directory filter chips.
     assert 'id="scan-category-tags"' in body
     assert 'id="listen-filters"' in body
-    for tag in (
-        "International",
-        "Music",
-        "Religious",
-        "Time signals",
-        "Numbers",
-        "Utilities",
-        "Pirates",
-        "Aviation",
-    ):
+    for tag in CATEGORY_TAGS:
+        assert f'data-tag="{tag}"' in body
         assert f'data-scan-tag="{tag}"' in body
     # All four modes, including CW.
     for mode in ("AM", "USB", "LSB", "CW"):

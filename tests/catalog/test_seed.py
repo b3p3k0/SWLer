@@ -1,5 +1,6 @@
 """Bundled content upgrades: breadth, preservation, attribution, and rollback."""
 
+import re
 from contextlib import closing
 
 import pytest
@@ -15,9 +16,10 @@ from swler.catalog.resources import read_json
 from swler.catalog.seed import apply_seed
 from swler.config import Settings
 
-EXPECTED_STATIONS = 31
-EXPECTED_CHANNELS = 201
+EXPECTED_STATIONS = 48
+EXPECTED_CHANNELS = 282
 PRIYOM_STATIONS = 9
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 PRIYOM_CHANNELS = 70
 
 
@@ -48,7 +50,7 @@ def test_seed_populates_broad_analog_catalog(db):
         assert _counts(conn) == (EXPECTED_STATIONS, EXPECTED_CHANNELS)
         assert conn.execute(
             "SELECT value FROM app_meta WHERE key = 'content_version'"
-        ).fetchone()[0] == "2"
+        ).fetchone()[0] == "3"
         assert conn.execute(
             "SELECT value FROM app_meta WHERE key = 'seed_version'"
         ).fetchone()[0] == "1"
@@ -338,12 +340,15 @@ def test_bundled_resources_have_explicit_attribution_and_unique_rows():
         meta_urls = set(source_urls or [data["meta"]["source_url"]])
         assert urls <= meta_urls
         assert data["meta"]["license"]
-        assert data["meta"]["verified"] == "2026-07-23"
+        assert _ISO_DATE.fullmatch(data["meta"]["verified"])
         station_keys = [station["key"] for station in data["stations"]]
         assert len(station_keys) == len(set(station_keys))
         for station in data["stations"]:
             assert station["source_url"] in urls
-            assert station["verified"] == "2026-07-23"
+            # Every entry names the concrete date it was checked against the
+            # live source; the file-level marker is never older than any row.
+            assert _ISO_DATE.fullmatch(station["verified"])
+            assert station["verified"] <= data["meta"]["verified"]
             assert "http" in station["notes"]
             pairs = [
                 (channel["hz"], channel["mode"]) for channel in station["channels"]

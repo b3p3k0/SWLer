@@ -17,7 +17,8 @@ MODE_PASSBAND_HZ = {"AM": 6000, "USB": 2400, "LSB": 2400, "CW": 500}
 
 SOURCES = ("user", "eibi", "priyom")
 
-# The approved station category vocabulary (fixed in v1).
+# The approved station category vocabulary. v1 fixed the first eight; the
+# region tags were added with the content-version-3 catalog expansion.
 CATEGORY_TAGS = (
     "International",
     "Music",
@@ -27,6 +28,12 @@ CATEGORY_TAGS = (
     "Utilities",
     "Pirates",
     "Aviation",
+    "Africa",
+    "Americas",
+    "Asia",
+    "Europe",
+    "Middle East",
+    "Oceania",
 )
 
 # Day-of-week bitmask: bit 0 = Monday ... bit 6 = Sunday (matches date.weekday()).

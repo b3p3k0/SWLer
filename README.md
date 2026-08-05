@@ -177,8 +177,9 @@ The Listen view is split into:
 frequencies. It steps through catalog entries rather than sweeping a band.
 Choose a 15, 30, 45, or 60 second dwell; pause on something interesting, step
 back or forward, and resume when ready. **Category scan** picks one or more
-station categories instead — tap Pirates, Numbers, or International and the
-queue is built from whatever those stations offer right now. Watch
+station categories instead — tap Pirates, Numbers, International, or a region
+such as Asia or Europe, and the queue is built from whatever those stations
+offer right now. Watch
 frequencies are included by default there, so unscheduled pirate watches are
 scannable out of the box. **Manage sets** builds named,
 server-persistent queues from exact station channels.

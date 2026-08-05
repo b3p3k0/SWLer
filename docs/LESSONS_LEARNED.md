@@ -334,3 +334,16 @@ Concise notes from finished work so later cards don't re-solve the same things.
   defaults watch off resolves empty and looks broken. The API and UI default
   watch on for category sources while Quick Scan keeps its opt-in default,
   with separate persisted preferences.
+- **Generate seed entries through the refresh's own stager.** Hand-writing
+  channel/schedule rows invites key drift; staging the curated selectors
+  against the committed season snapshot and serializing the staged output
+  guarantees the fresh-seed-refresh-is-a-no-op invariant by construction.
+- **Watch for mediumwave rows in EiBi selections.** The file mixes MW relays
+  (BBC 1413 kHz Oman, Voice of Vietnam 1071 kHz) into broadcaster listings;
+  an unconstrained selector happily stages them. Pin shortwave frequencies
+  with `preferred_khz` and set `max_channels` to the preferred count.
+- **Season files are revised mid-season.** Radio Habana Cuba was absent from
+  the A26 file at first seeding and present in the 2026-07-23 revision —
+  re-verify "absent" findings against the current file before repeating
+  them. Per-station `verified` dates plus a file-level marker (asserted
+  `station <= meta`) record when each claim was last checked.
