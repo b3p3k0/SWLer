@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 
 from swler.catalog.models import Channel, ScanSet, Schedule, Station, SyncRun, Tag
@@ -81,11 +82,15 @@ def to_sync_run(row: sqlite3.Row) -> SyncRun:
 
 
 def to_scan_set(row: sqlite3.Row) -> ScanSet:
+    raw_tags = row["tags"]
     return ScanSet(
         id=int(row["id"]),
         name=str(row["name"]),
         dwell_seconds=int(row["dwell_seconds"]),
         loop=bool(row["loop"]),
+        kind=str(row["kind"]),
+        tags=tuple(json.loads(raw_tags)) if raw_tags is not None else (),
+        include_watch=bool(row["include_watch"]),
         created_at=str(row["created_at"]),
         updated_at=str(row["updated_at"]),
     )

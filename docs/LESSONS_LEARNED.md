@@ -357,3 +357,12 @@ Concise notes from finished work so later cards don't re-solve the same things.
   schedule would claim on-air knowledge the source does not give. Continuous
   markers (The Buzzer) get a real 24/7 schedule; seasonal splits stay
   unscheduled.
+- **A saved "recipe" is a kind of scan set, not a parallel concept.** Preset
+  recipes reuse the scan_sets table (`kind`/`tags`/`include_watch` columns),
+  repository, API, and start path; `build_saved_queue` branches to the
+  category builder for recipe sets. One manager, one preset row, no second
+  CRUD surface.
+- **Test-time queue resolution needs injected time.** The recipe branch of
+  `build_saved_queue` initially resolved at wall-clock time and a
+  fixed-schedule test failed only outside 11:00–13:00 UTC; thread `now`
+  through every live-resolution path so tests are time-independent.

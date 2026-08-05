@@ -58,6 +58,72 @@ def test_empty_set_allowed_but_validation_is_strict(conn):
             repo.create("Bad dwell", dwell)
 
 
+def test_category_recipe_round_trips_and_converts(conn):
+    channels = _channels(conn)
+    repo = ScanSetRepository(conn)
+    created = repo.create(
+        "Evening pirates",
+        30,
+        True,
+        kind="category",
+        tags=["Pirates", "Americas"],
+        include_watch=True,
+    )
+    assert created.kind == "category"
+    assert created.tags == ("Pirates", "Americas")
+    assert created.include_watch is True
+    assert repo.channel_ids(created.id) == []
+    fetched = repo.get(created.id)
+    assert fetched is not None and fetched.tags == ("Pirates", "Americas")
+
+    # A recipe can be replaced by a channel set and vice versa.
+    as_channels = repo.replace(
+        created.id,
+        name="Evening pirates",
+        dwell_seconds=30,
+        loop=True,
+        channel_ids=[channels[0].id],
+    )
+    assert as_channels.kind == "channels"
+    assert as_channels.tags == ()
+    back = repo.replace(
+        created.id,
+        name="Evening pirates",
+        dwell_seconds=15,
+        loop=False,
+        channel_ids=[],
+        kind="category",
+        tags=["Numbers"],
+        include_watch=False,
+    )
+    assert (back.kind, back.tags, back.include_watch) == (
+        "category", ("Numbers",), False,
+    )
+    assert repo.channel_ids(created.id) == []
+
+
+def test_recipe_validation_is_strict(conn):
+    channels = _channels(conn)
+    repo = ScanSetRepository(conn)
+    with pytest.raises(InvalidScanSetError):
+        repo.create("No tags", kind="category", tags=[])
+    with pytest.raises(InvalidScanSetError):
+        repo.create("Bad tag", kind="category", tags=["Nope"])
+    with pytest.raises(ScanSetConflictError):
+        repo.create("Dupe tags", kind="category", tags=["Pirates", "Pirates"])
+    with pytest.raises(InvalidScanSetError):
+        repo.create(
+            "Recipe with channels",
+            kind="category",
+            tags=["Pirates"],
+            channel_ids=[channels[0].id],
+        )
+    with pytest.raises(InvalidScanSetError):
+        repo.create("Channels with tags", tags=["Pirates"])
+    with pytest.raises(InvalidScanSetError):
+        repo.create("Bad kind", kind="recipe")
+
+
 def test_duplicate_names_and_channels_rejected_case_insensitively(conn):
     channel = _channels(conn, 1)[0]
     repo = ScanSetRepository(conn)

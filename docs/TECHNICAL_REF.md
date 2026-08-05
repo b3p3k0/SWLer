@@ -401,7 +401,12 @@ same-origin JSON. Names trim to 1–80 characters and are case-insensitively
 unique; dwell is 15–60 seconds; membership is an ordered, duplicate-free list
 of at most 500 existing channel ids. Empty sets may be saved but cannot start.
 A hidden member remains referenced and is skipped only when a run snapshot is
-built.
+built. A set carries `kind`: `"channels"` (the ordered explicit list) or
+`"category"` (a preset recipe: a non-empty, duplicate-free `tags` subset of
+the approved vocabulary plus `include_watch`, resolved against the live
+catalog each time the set starts). A recipe may not list channels and a
+channel set may not carry tags; each is 422. Starting a recipe set resolves
+exactly like a category source.
 
 **`POST /api/scan/start`** starts the one shared run. The strict source is
 one of three kinds:
@@ -754,7 +759,8 @@ Tables (schema version 3):
 - **app_meta** — application content-version markers, distinct from schema
   versioning.
 - **scan_sets** — case-insensitively unique name, dwell seconds (15–60), loop
-  default, timestamps.
+  default, timestamps; `kind` (`channels`/`category`), JSON `tags`, and
+  `include_watch` for preset recipes (migration 4).
 - **scan_set_channels** — ordered explicit membership with primary key
   `(scan_set_id, channel_id)`, unique `(scan_set_id, position)`, and cascading
   foreign keys to sets/channels.
@@ -790,7 +796,8 @@ checked against the previous day's weekday and validity.
 committed step). An existing populated database is snapshotted to a timestamped
 `.bak-*` file before an upgrade, never overwriting an existing backup. A failed
 migration rolls back with no schema, data, `schema_migrations`, or
-`user_version` change. Migration 2 adds `app_meta`; migration 3 adds Scan Sets.
+`user_version` change. Migration 2 adds `app_meta`; migration 3 adds Scan
+Sets; migration 4 adds preset-recipe columns to `scan_sets`.
 
 ## Safety
 

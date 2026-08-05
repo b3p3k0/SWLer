@@ -178,10 +178,25 @@ def _apply_v3(conn: sqlite3.Connection) -> None:
     )
 
 
+def _apply_v4(conn: sqlite3.Connection) -> None:
+    """Preset recipes: a scan set may hold a category recipe instead of
+    explicit channels."""
+    conn.execute(
+        "ALTER TABLE scan_sets ADD COLUMN kind TEXT NOT NULL "
+        "DEFAULT 'channels' CHECK (kind IN ('channels', 'category'))"
+    )
+    conn.execute("ALTER TABLE scan_sets ADD COLUMN tags TEXT")
+    conn.execute(
+        "ALTER TABLE scan_sets ADD COLUMN include_watch INTEGER NOT NULL "
+        "DEFAULT 1 CHECK (include_watch IN (0, 1))"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, _apply_v1),
     Migration(2, _apply_v2),
     Migration(3, _apply_v3),
+    Migration(4, _apply_v4),
 )
 
 

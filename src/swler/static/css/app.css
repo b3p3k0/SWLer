@@ -498,6 +498,62 @@ main {
 .scan-category-filters {
   margin: 0 0 10px 20px;
 }
+.scan-preset-save-row {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 10px 20px;
+}
+.scan-preset-save-row input {
+  min-height: 44px;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--bg);
+  color: var(--text);
+  flex: 0 1 240px;
+}
+.preset-row {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  margin-bottom: 20px;
+}
+.preset-tile {
+  flex: 0 0 auto;
+  min-height: 44px;
+  max-width: 220px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.preset-tile[aria-pressed="true"] {
+  border-color: var(--amber);
+}
+.preset-tile strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.preset-tile span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scan-set-recipe {
+  margin-bottom: 14px;
+}
+.scan-set-recipe h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
 .scan-launch-grid > label:not(.check-label),
 .scan-set-fields > label:not(.check-label) {
   display: grid;

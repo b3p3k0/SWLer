@@ -204,6 +204,55 @@ def test_quick_filters_watch_and_active_replacement(app_client):
     client.post("/api/scan/control", json={"action": "stop"})
 
 
+def test_recipe_preset_crud_and_start(app_client):
+    client, app = app_client
+    _catalog(app)
+    _wait_connected(client)
+
+    created = client.post(
+        "/api/scan-sets",
+        json={
+            "name": "Evening mix",
+            "dwell_seconds": 30,
+            "loop": True,
+            "kind": "category",
+            "tags": ["International", "Pirates"],
+            "include_watch": True,
+        },
+    )
+    assert created.status_code == 201
+    body = created.json()
+    assert body["kind"] == "category"
+    assert body["tags"] == ["International", "Pirates"]
+    assert body["include_watch"] is True
+    assert body["channel_ids"] == []
+
+    started = client.post(
+        "/api/scan/start",
+        json=_start_body(source={"kind": "set", "scan_set_id": body["id"]}),
+    )
+    assert started.status_code == 200
+    assert started.json()["queue_length"] == 3
+    client.post("/api/scan/control", json={"action": "stop"})
+
+    for bad in (
+        {"kind": "category", "tags": []},
+        {"kind": "category", "tags": ["Nope"]},
+        {"kind": "category", "tags": ["Pirates"], "channel_ids": [1]},
+        {"kind": "channels", "tags": ["Pirates"]},
+        {"kind": "recipe", "tags": ["Pirates"]},
+    ):
+        response = client.post(
+            "/api/scan-sets",
+            json={"name": "Bad", "dwell_seconds": 15, "loop": True, **bad},
+        )
+        assert response.status_code == 422, bad
+
+    # An existing channel set round-trips with default kind fields.
+    plain = client.get(f"/api/scan-sets/{body['id']}").json()
+    assert plain["kind"] == "category"
+
+
 def test_category_start_unions_tags_and_defaults_to_watch(app_client):
     client, app = app_client
     alpha_one, alpha_two, _bravo_one, watch = _catalog(app)

@@ -127,6 +127,9 @@ class ScanSet:
     name: str
     dwell_seconds: int
     loop: bool
+    kind: str  # "channels" (explicit ordered list) or "category" (recipe)
+    tags: tuple[str, ...]  # empty unless kind == "category"
+    include_watch: bool
     created_at: str
     updated_at: str
 

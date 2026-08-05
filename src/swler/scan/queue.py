@@ -87,11 +87,19 @@ def _build_live_queue(
 
 
 def build_saved_queue(
-    conn: sqlite3.Connection, scan_set_id: int
+    conn: sqlite3.Connection, scan_set_id: int, *, now: datetime | None = None
 ) -> list[ScanChannel]:
     repo = ScanSetRepository(conn)
-    if repo.get(scan_set_id) is None:
+    scan_set = repo.get(scan_set_id)
+    if scan_set is None:
         raise LookupError(f"scan set {scan_set_id} not found")
+    if scan_set.kind == "category":
+        return build_category_queue(
+            conn,
+            now=now,
+            tags=scan_set.tags,
+            include_watch=scan_set.include_watch,
+        )
     ids = repo.channel_ids(scan_set_id)
     if not ids:
         return []

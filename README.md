@@ -181,8 +181,12 @@ station categories instead — tap Pirates, Numbers, International, or a region
 such as Asia or Europe, and the queue is built from whatever those stations
 offer right now. Watch
 frequencies are included by default there, so unscheduled pirate watches are
-scannable out of the box. **Manage sets** builds named,
-server-persistent queues from exact station channels.
+scannable out of the box. **Save as preset** keeps a category combination,
+dwell, and loop under a name; saved presets appear as one-tap tiles under the
+Scan bar, and a recipe preset re-resolves against the live schedule every
+time it starts, so it never goes stale. **Manage sets** builds named,
+server-persistent queues from exact station channels and also edits preset
+recipes.
 
 The **Stations** tab manages custom records and source-backed entries. Custom
 stations can be deleted; source-backed stations are hidden instead so a later

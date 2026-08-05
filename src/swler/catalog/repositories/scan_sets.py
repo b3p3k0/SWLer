@@ -1,11 +1,13 @@
-"""Server-shared scan-set persistence with ordered explicit channel membership."""
+"""Server-shared scan-set persistence: ordered explicit channel membership
+("channels" kind) or a category recipe resolved at scan start ("category")."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 
 from swler.catalog.db import ensure_transaction, utcnow_iso
-from swler.catalog.models import ScanSet, ScanSetChannel
+from swler.catalog.models import CATEGORY_TAGS, ScanSet, ScanSetChannel
 from swler.catalog.repositories.base import Repository, to_scan_set
 
 MAX_SCAN_SET_CHANNELS = 500
@@ -30,16 +32,32 @@ class ScanSetRepository(Repository):
         dwell_seconds: int = 15,
         loop: bool = True,
         channel_ids: list[int] | tuple[int, ...] = (),
+        *,
+        kind: str = "channels",
+        tags: list[str] | tuple[str, ...] = (),
+        include_watch: bool = True,
     ) -> ScanSet:
-        clean_name, ids = self._validate(name, dwell_seconds, channel_ids)
+        clean_name, ids, clean_tags = self._validate(
+            name, dwell_seconds, channel_ids, kind, tags
+        )
         now = utcnow_iso()
         try:
             with ensure_transaction(self._conn):
                 cur = self._conn.execute(
                     "INSERT INTO scan_sets "
-                    "(name, dwell_seconds, loop, created_at, updated_at) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (clean_name, dwell_seconds, int(loop), now, now),
+                    "(name, dwell_seconds, loop, kind, tags, include_watch, "
+                    "created_at, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        clean_name,
+                        dwell_seconds,
+                        int(loop),
+                        kind,
+                        json.dumps(list(clean_tags)) if clean_tags else None,
+                        int(include_watch),
+                        now,
+                        now,
+                    ),
                 )
                 scan_set_id = int(cur.lastrowid or 0)
                 self._replace_channels(scan_set_id, ids)
@@ -91,19 +109,28 @@ class ScanSetRepository(Repository):
         dwell_seconds: int,
         loop: bool,
         channel_ids: list[int] | tuple[int, ...],
+        kind: str = "channels",
+        tags: list[str] | tuple[str, ...] = (),
+        include_watch: bool = True,
     ) -> ScanSet:
-        clean_name, ids = self._validate(name, dwell_seconds, channel_ids)
+        clean_name, ids, clean_tags = self._validate(
+            name, dwell_seconds, channel_ids, kind, tags
+        )
         if self.get(scan_set_id) is None:
             raise ScanSetNotFoundError(f"scan set {scan_set_id} not found")
         try:
             with ensure_transaction(self._conn):
                 self._conn.execute(
                     "UPDATE scan_sets SET name = ?, dwell_seconds = ?, loop = ?, "
+                    "kind = ?, tags = ?, include_watch = ?, "
                     "updated_at = ? WHERE id = ?",
                     (
                         clean_name,
                         dwell_seconds,
                         int(loop),
+                        kind,
+                        json.dumps(list(clean_tags)) if clean_tags else None,
+                        int(include_watch),
                         utcnow_iso(),
                         scan_set_id,
                     ),
@@ -130,12 +157,33 @@ class ScanSetRepository(Repository):
         name: str,
         dwell_seconds: int,
         channel_ids: list[int] | tuple[int, ...],
-    ) -> tuple[str, tuple[int, ...]]:
+        kind: str,
+        tags: list[str] | tuple[str, ...],
+    ) -> tuple[str, tuple[int, ...], tuple[str, ...]]:
         clean_name = name.strip()
         if not 1 <= len(clean_name) <= 80:
             raise InvalidScanSetError("name must be 1 to 80 characters")
         if isinstance(dwell_seconds, bool) or not 15 <= dwell_seconds <= 60:
             raise InvalidScanSetError("dwell_seconds must be between 15 and 60")
+        if kind not in {"channels", "category"}:
+            raise InvalidScanSetError("kind must be 'channels' or 'category'")
+        clean_tags = tuple(tags)
+        if kind == "category":
+            if channel_ids:
+                raise InvalidScanSetError(
+                    "a category recipe may not list channels"
+                )
+            if not clean_tags:
+                raise InvalidScanSetError(
+                    "a category recipe must name at least one tag"
+                )
+            if len(set(clean_tags)) != len(clean_tags):
+                raise ScanSetConflictError("recipe tags must be unique")
+            for tag in clean_tags:
+                if tag not in CATEGORY_TAGS:
+                    raise InvalidScanSetError(f"unknown tag: {tag}")
+        elif clean_tags:
+            raise InvalidScanSetError("a channel set may not carry tags")
         ids = tuple(channel_ids)
         if len(ids) > MAX_SCAN_SET_CHANNELS:
             raise InvalidScanSetError(
@@ -157,7 +205,7 @@ class ScanSetRepository(Repository):
             ).fetchone()
             if int(row[0]) != len(ids):
                 raise InvalidScanSetError("one or more channels do not exist")
-        return clean_name, ids
+        return clean_name, ids, clean_tags
 
     def _replace_channels(
         self, scan_set_id: int, channel_ids: tuple[int, ...]

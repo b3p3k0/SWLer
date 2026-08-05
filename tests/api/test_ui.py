@@ -114,6 +114,11 @@ def test_listen_page_shell(app_client):
     for tag in CATEGORY_TAGS:
         assert f'data-tag="{tag}"' in body
         assert f'data-scan-tag="{tag}"' in body
+        assert f'data-set-tag="{tag}"' in body
+    # Preset row and save-as-preset controls.
+    assert 'id="scan-presets"' in body
+    assert 'id="scan-preset-save-row"' in body
+    assert 'id="scan-set-recipe"' in body
     # All four modes, including CW.
     for mode in ("AM", "USB", "LSB", "CW"):
         assert f'data-mode="{mode}"' in mode or f'data-mode="{mode}"' in body

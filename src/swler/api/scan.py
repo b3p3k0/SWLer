@@ -33,6 +33,9 @@ class ScanSetBody(BaseModel):
     dwell_seconds: int = 15
     loop: bool = True
     channel_ids: list[int] = Field(default_factory=list)
+    kind: Literal["channels", "category"] = "channels"
+    tags: list[str] = Field(default_factory=list)
+    include_watch: bool = True
 
 
 class QuickSource(BaseModel):
@@ -144,7 +147,13 @@ def create_scan_set(body: ScanSetBody, request: Request) -> dict[str, object]:
         repo = ScanSetRepository(conn)
         try:
             item = repo.create(
-                body.name, body.dwell_seconds, body.loop, body.channel_ids
+                body.name,
+                body.dwell_seconds,
+                body.loop,
+                body.channel_ids,
+                kind=body.kind,
+                tags=body.tags,
+                include_watch=body.include_watch,
             )
         except ScanSetConflictError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -169,6 +178,9 @@ def replace_scan_set(
                 dwell_seconds=body.dwell_seconds,
                 loop=body.loop,
                 channel_ids=body.channel_ids,
+                kind=body.kind,
+                tags=body.tags,
+                include_watch=body.include_watch,
             )
         except ScanSetNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -271,6 +283,9 @@ def _scan_set_dict(repo: ScanSetRepository, item: ScanSet) -> dict[str, object]:
         "name": item.name,
         "dwell_seconds": item.dwell_seconds,
         "loop": item.loop,
+        "kind": item.kind,
+        "tags": list(item.tags),
+        "include_watch": item.include_watch,
         "channel_ids": channel_ids,
         "channel_count": len(channel_ids),
         "created_at": item.created_at,

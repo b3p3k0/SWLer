@@ -189,8 +189,15 @@
         <button type="button" class="chip" data-scan-tag="{{ tag }}" aria-pressed="false">{{ tag }}</button>
         {% endfor %}
       </div>
+      <div id="scan-preset-save-row" class="scan-preset-save-row" hidden>
+        <input id="scan-preset-name" maxlength="80" placeholder="Preset name"
+               aria-label="Preset name">
+        <button type="button" id="scan-preset-save" class="secondary-action">Save as preset</button>
+      </div>
       <p id="scan-launch-status" class="feedback" role="status" aria-live="polite"></p>
     </details>
+    <div id="scan-presets" class="preset-row" role="group"
+         aria-label="Scan presets" hidden></div>
     <section class="directory" aria-labelledby="directory-title">
       <div class="section-head">
         <h2 id="directory-title">Listen</h2>
@@ -281,6 +288,17 @@
             <label class="check-label"><input id="scan-set-loop" type="checkbox"> Loop by default</label>
             <button type="button" id="scan-set-save" class="primary-action">Save set</button>
             <button type="button" id="scan-set-delete" class="danger-outline">Delete</button>
+          </div>
+          <div id="scan-set-recipe" class="scan-set-recipe" hidden>
+            <h3>Recipe categories</h3>
+            <div class="filters" role="group" aria-label="Recipe categories">
+              {% for tag in category_tags %}
+              <button type="button" class="chip" data-set-tag="{{ tag }}" aria-pressed="false">{{ tag }}</button>
+              {% endfor %}
+            </div>
+            <label class="check-label">
+              <input id="scan-set-watch" type="checkbox"> Include Watch
+            </label>
           </div>
           <div class="scan-builder">
             <section class="scan-library" aria-labelledby="scan-library-title">

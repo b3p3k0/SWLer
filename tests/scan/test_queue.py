@@ -141,6 +141,29 @@ def test_saved_queue_preserves_explicit_order_and_skips_hidden_members(conn):
     ]
 
 
+def test_saved_recipe_set_resolves_live_category_queue(conn):
+    _, alpha = _station(
+        conn, "Alpha", [7_200_000], tag="International", scheduled=True
+    )
+    _, pirate = _station(conn, "Night Owl", [6_925_000], tag="Pirates")
+    recipe = ScanSetRepository(conn).create(
+        "Live mix", kind="category", tags=["International", "Pirates"]
+    )
+    assert [
+        item.channel_id for item in build_saved_queue(conn, recipe.id, now=NOW)
+    ] == [
+        alpha[0].id,
+        pirate[0].id,
+    ]
+    no_watch = ScanSetRepository(conn).create(
+        "On air only",
+        kind="category",
+        tags=["Pirates"],
+        include_watch=False,
+    )
+    assert build_saved_queue(conn, no_watch.id, now=NOW) == []
+
+
 def test_saved_queue_missing_set_is_distinct_from_empty_set(conn):
     empty = ScanSetRepository(conn).create("Empty")
     assert build_saved_queue(conn, empty.id) == []

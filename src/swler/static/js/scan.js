@@ -20,6 +20,8 @@ let selectedTags = new Set();
 let selectedSetId = null;
 let creatingSet = false;
 let draftChannelIds = [];
+let draftKind = "channels";
+let draftSetTags = new Set();
 let libraryQuery = "";
 let setQuery = "";
 let draggedIndex = null;
@@ -96,16 +98,21 @@ function sourcePayload() {
   return { kind: "set", scan_set_id: Number(value) };
 }
 
-function categoryScanChannels(includeWatch) {
+function categoryChannelsFor(tags, includeWatch) {
+  const wanted = tags instanceof Set ? tags : new Set(tags);
   const states = includeWatch
     ? new Set(["on_air", "watch"])
     : new Set(["on_air"]);
   return store.stations.flatMap((station) => {
-    if (!station.tags.some((tag) => selectedTags.has(tag))) return [];
+    if (!station.tags.some((tag) => wanted.has(tag))) return [];
     return station.channels.filter((channel) =>
       states.has(channel.schedule_state)
     );
   });
+}
+
+function categoryScanChannels(includeWatch) {
+  return categoryChannelsFor(selectedTags, includeWatch);
 }
 
 function syncWatchCheckbox() {
@@ -277,14 +284,99 @@ function updateLaunch() {
     const set = store.scanSets.find(
       (item) => item.id === Number($("scan-source").value),
     );
-    count = set?.channel_ids.filter((id) => channelById(id)).length ?? 0;
+    if (set?.kind === "category") {
+      count = categoryChannelsFor(set.tags, set.include_watch).length;
+    } else {
+      count = set?.channel_ids.filter((id) => channelById(id)).length ?? 0;
+    }
     summary = set?.name ?? "Saved set";
   }
+  $("scan-preset-save-row").hidden = !category;
   $("scan-preview-count").textContent = `${count} channel${
     count === 1 ? "" : "s"
   }`;
   $("scan-launch-summary").textContent = summary;
   $("scan-start").disabled = count === 0 || !store.radio?.connected;
+  renderPresetSelection();
+}
+
+function presetSubtitle(set) {
+  if (set.kind === "category") {
+    return set.tags.join(", ") + (set.include_watch ? " + Watch" : "");
+  }
+  return `${set.channel_count} channel${set.channel_count === 1 ? "" : "s"}`;
+}
+
+function renderPresets() {
+  const row = $("scan-presets");
+  row.textContent = "";
+  row.hidden = store.scanSets.length === 0;
+  for (const set of store.scanSets) {
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "preset-tile";
+    tile.dataset.presetId = String(set.id);
+    tile.setAttribute("aria-pressed", "false");
+    tile.append(
+      textElement("strong", "", set.name),
+      textElement("span", "", `${presetSubtitle(set)} · ${set.dwell_seconds}s`),
+    );
+    tile.addEventListener("click", () => {
+      $("scan-launch").open = true;
+      $("scan-source").value = String(set.id);
+      $("scan-dwell").value = String(set.dwell_seconds);
+      $("scan-loop").checked = set.loop;
+      updateLaunch();
+      $("scan-start").focus();
+    });
+    row.append(tile);
+  }
+  renderPresetSelection();
+}
+
+function renderPresetSelection() {
+  const current = $("scan-source").value;
+  for (const tile of document.querySelectorAll(".preset-tile")) {
+    tile.setAttribute(
+      "aria-pressed",
+      String(tile.dataset.presetId === current),
+    );
+  }
+}
+
+async function savePreset() {
+  const name = $("scan-preset-name").value.trim();
+  if (!name) {
+    setFeedback("scan-launch-status", "Name the preset first.", "err");
+    return;
+  }
+  if (selectedTags.size === 0) {
+    setFeedback("scan-launch-status", "Pick at least one category.", "err");
+    return;
+  }
+  try {
+    await request("/api/scan-sets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        dwell_seconds: Number($("scan-dwell").value),
+        loop: $("scan-loop").checked,
+        kind: "category",
+        tags: [...selectedTags],
+        include_watch: $("scan-include-watch").checked,
+      }),
+    });
+    $("scan-preset-name").value = "";
+    await fetchScanSets();
+    setFeedback("scan-launch-status", `Preset “${name}” saved.`, "ok");
+  } catch (error) {
+    setFeedback(
+      "scan-launch-status",
+      `Could not save preset: ${error.message}`,
+      "err",
+    );
+  }
 }
 
 function renderSourceOptions() {
@@ -334,9 +426,12 @@ function loadSet(id) {
   selectedSetId = id;
   creatingSet = false;
   draftChannelIds = [...item.channel_ids];
+  draftKind = item.kind;
+  draftSetTags = new Set(item.tags);
   $("scan-set-name").value = item.name;
   $("scan-set-dwell").value = String(item.dwell_seconds);
   $("scan-set-loop").checked = item.loop;
+  $("scan-set-watch").checked = item.include_watch;
   renderBuilder();
 }
 
@@ -344,9 +439,12 @@ function newSet() {
   selectedSetId = null;
   creatingSet = true;
   draftChannelIds = [];
+  draftKind = "channels";
+  draftSetTags = new Set();
   $("scan-set-name").value = "New scan set";
   $("scan-set-dwell").value = "15";
   $("scan-set-loop").checked = true;
+  $("scan-set-watch").checked = true;
   renderBuilder();
   $("scan-set-name").select();
 }
@@ -363,11 +461,7 @@ function renderSetIndex() {
     button.setAttribute("aria-current", String(item.id === selectedSetId));
     button.append(
       textElement("strong", "", item.name),
-      textElement(
-        "span",
-        "",
-        `${item.channel_count} channel${item.channel_count === 1 ? "" : "s"}`,
-      ),
+      textElement("span", "", presetSubtitle(item)),
     );
     button.addEventListener("click", () => loadSet(item.id));
     list.append(button);
@@ -533,18 +627,34 @@ function roundRobinDraft() {
 }
 
 function renderBuilder() {
+  const recipe = draftKind === "category";
+  $("scan-set-recipe").hidden = !recipe;
+  document.querySelector(".scan-builder").hidden = recipe;
   renderSetIndex();
   renderLibrary();
   renderQueue();
+  if (recipe) {
+    for (const chip of document.querySelectorAll("#scan-set-recipe .chip")) {
+      chip.setAttribute(
+        "aria-pressed",
+        String(draftSetTags.has(chip.dataset.setTag)),
+      );
+    }
+    $("scan-set-start").disabled = draftSetTags.size === 0;
+  }
   $("scan-set-delete").hidden = !selectedSetId;
 }
 
 async function saveSet() {
+  const recipe = draftKind === "category";
   const payload = {
     name: $("scan-set-name").value.trim(),
     dwell_seconds: Number($("scan-set-dwell").value),
     loop: $("scan-set-loop").checked,
-    channel_ids: draftChannelIds,
+    channel_ids: recipe ? [] : draftChannelIds,
+    kind: draftKind,
+    tags: recipe ? [...draftSetTags] : [],
+    include_watch: recipe ? $("scan-set-watch").checked : true,
   };
   const url = selectedSetId
     ? `/api/scan-sets/${selectedSetId}`
@@ -600,6 +710,7 @@ function onStoreUpdate() {
   if (renderedSets !== store.scanSets) {
     renderedSets = store.scanSets;
     renderSourceOptions();
+    renderPresets();
     if (
       selectedSetId &&
       !store.scanSets.some((item) => item.id === selectedSetId)
@@ -688,6 +799,15 @@ export function initScan() {
   });
   $("scan-set-save").addEventListener("click", saveSet);
   $("scan-set-delete").addEventListener("click", deleteSet);
+  $("scan-preset-save").addEventListener("click", savePreset);
+  for (const chip of document.querySelectorAll("#scan-set-recipe .chip")) {
+    chip.addEventListener("click", () => {
+      const tag = chip.dataset.setTag;
+      if (draftSetTags.has(tag)) draftSetTags.delete(tag);
+      else draftSetTags.add(tag);
+      renderBuilder();
+    });
+  }
   $("scan-clear").addEventListener("click", () => {
     draftChannelIds = [];
     renderBuilder();
