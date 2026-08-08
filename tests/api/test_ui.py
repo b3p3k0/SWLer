@@ -56,7 +56,16 @@ def test_listen_page_shell(app_client):
     assert 'id="signal-meter"' in body
     assert 'id="receiver-details"' in body
     assert 'id="scan-run"' in body
-    assert 'id="scan-launch"' in body
+    # Scan setup is a fixed chrome section, not a collapsible disclosure, and
+    # it sits inside the pinned chrome ahead of the routed views.
+    assert '<section id="scan-launch"' in body
+    assert "<details class=\"scan-launch\"" not in body
+    assert body.index('id="scan-launch"') < body.index('id="view-listen"')
+    assert body.index('id="scan-presets"') < body.index('id="view-listen"')
+    # Stations keeps its header, search, and category row pinned; sets are
+    # reachable from there too.
+    assert 'class="stations-sticky"' in body
+    assert 'id="btn-manage-sets"' in body
     assert 'id="scan-source"' in body
     assert 'id="scan-start"' in body
     assert 'id="scan-sets-view"' in body

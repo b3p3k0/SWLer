@@ -5,6 +5,9 @@
 - Add Category scan: build a live queue from one or more station categories
 - Add one-tap scan presets: save a category recipe or channel list and load
   it from tiles under the Scan bar
+- Pin scan setup and presets in the fixed chrome, expand receiver options in
+  flow, keep the Stations header and set-builder queue visible while
+  scrolling, and stop the station library collapsing while picking channels
 - Expand the catalog to 379 channels: 17 international broadcasters, Russian
   military markers, Korea-focused oddities, WWVH, scheduled pirates, wider
   pirate watch lists, and music/religious/domestic stations

@@ -93,9 +93,12 @@
       <input id="rf-gain" type="range" min="0" max="100" value="100" disabled>
       <output id="rf-gain-value">—</output>
     </label>
-    <details class="receiver-more" id="receiver-details">
-      <summary>Receiver</summary>
-      <div class="receiver-grid">
+    <p id="receiver-status" class="feedback receiver-feedback"
+       role="status" aria-live="polite"></p>
+  </section>
+  <details class="receiver-more" id="receiver-details">
+    <summary>Receiver</summary>
+    <div class="receiver-grid">
         <label class="compact-control range-control" for="squelch"
                data-receiver-control="squelch">
           <span>Squelch</span>
@@ -134,10 +137,7 @@
         <label class="toggle-control" data-receiver-control="auto_notch"><input id="auto-notch" type="checkbox"
           aria-label="Automatic notch filter" disabled> ANF</label>
       </div>
-    </details>
-    <p id="receiver-status" class="feedback receiver-feedback"
-       role="status" aria-live="polite"></p>
-  </section>
+  </details>
   <section id="scan-run" class="scan-run" aria-label="Scan controls" hidden>
     <div class="scan-run-summary">
       <strong id="scan-phase">SCANNING</strong>
@@ -154,17 +154,12 @@
     </div>
     <p id="scan-message" class="scan-message" role="status" aria-live="polite"></p>
   </section>
-</div>
-
-<main id="main">
-  <section id="view-listen" class="view" aria-label="Listen">
-    <div id="listen-main-view">
-    <details class="scan-launch" id="scan-launch">
-      <summary>
-        <span><strong>Scan</strong> <span id="scan-launch-summary">On air now</span></span>
-        <span id="scan-preview-count">0 channels</span>
-      </summary>
-      <div class="scan-launch-grid">
+  <section id="scan-launch" class="scan-launch" aria-label="Scan setup">
+    <div class="scan-launch-head">
+      <strong>Scan</strong> <span id="scan-launch-summary">On air now</span>
+      <span id="scan-preview-count">0 channels</span>
+    </div>
+    <div class="scan-launch-grid">
         <label>Source
           <select id="scan-source"><option value="quick">Quick Scan</option></select>
         </label>
@@ -195,9 +190,14 @@
         <button type="button" id="scan-preset-save" class="secondary-action">Save as preset</button>
       </div>
       <p id="scan-launch-status" class="feedback" role="status" aria-live="polite"></p>
-    </details>
-    <div id="scan-presets" class="preset-row" role="group"
-         aria-label="Scan presets" hidden></div>
+  </section>
+  <div id="scan-presets" class="preset-row" role="group"
+       aria-label="Scan presets" hidden></div>
+</div>
+
+<main id="main">
+  <section id="view-listen" class="view" aria-label="Listen">
+    <div id="listen-main-view">
     <section class="directory" aria-labelledby="directory-title">
       <div class="section-head">
         <h2 id="directory-title">Listen</h2>
@@ -328,8 +328,10 @@
   </section>
 
   <section id="view-stations" class="view" aria-label="Stations" hidden>
+    <div class="stations-sticky">
     <div class="section-head stations-head">
       <h2>Stations</h2>
+      <button type="button" id="btn-manage-sets" class="text-action">Scan sets</button>
       <button id="btn-add-station" class="text-action">+ Add station</button>
     </div>
     <div class="stations-controls">
@@ -348,6 +350,7 @@
       {% for tag in category_tags %}
       <button class="mchip" data-tag="{{ tag }}" aria-pressed="false">{{ tag }}</button>
       {% endfor %}
+    </div>
     </div>
     <p id="stations-status" class="feedback" role="status" aria-live="polite"></p>
     <div class="stations-workspace">

@@ -681,7 +681,15 @@ Manual tuning stays compact, open on desktop and collapsed on mobile, with
 The sticky receive strip contains the controls enabled by the current
 capability report. On the IC-7300 that is a thin signal/OVF indicator, the
 current mode's Narrow/Normal/Wide filter, RF gain, and a Receiver disclosure
-for squelch, AGC, preamp, attenuator, NR, NB, and ANF. Generic rigs show only
+for squelch, AGC, preamp, attenuator, NR, NB, and ANF that expands in flow
+inside the pinned chrome rather than floating over content. Scan setup
+(source, categories, dwell, loop, Start) and the preset tiles are fixed
+chrome sections below it, always visible; the chrome's measured height is
+published as a `--chrome-h` CSS variable so secondary sticky rows (the
+Stations header/search/category block, the set builder's queue pane) stack
+beneath it. The set builder's station library and queue lists scroll
+internally, and library disclosures keep their open state across the
+re-renders that update selection counts. Generic rigs show only
 advertised, safely readable controls; unavailable controls and modes are
 hidden, while read-only controls are disabled. Slider writes debounce for
 150 ms and stale responses cannot overwrite newer state. IC-7300 filter names

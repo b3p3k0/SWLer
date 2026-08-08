@@ -41,6 +41,18 @@ function renderConnection() {
 
 window.addEventListener("hashchange", renderTabs);
 
+// The pinned chrome's height varies (receiver panel, scan chips, presets).
+// Publish it as a CSS variable so secondary sticky rows can stack below it.
+const chrome = document.querySelector(".app-chrome");
+function publishChromeHeight() {
+  document.documentElement.style.setProperty(
+    "--chrome-h",
+    `${chrome.offsetHeight}px`,
+  );
+}
+new ResizeObserver(publishChromeHeight).observe(chrome);
+publishChromeHeight();
+
 // One initial decision, per the approved mobile reference: manual tuning
 // starts collapsed on small screens, open on desktop. No resize listener —
 // the user's toggle choice is never fought afterwards.

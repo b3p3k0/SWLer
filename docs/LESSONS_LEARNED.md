@@ -366,3 +366,12 @@ Concise notes from finished work so later cards don't re-solve the same things.
   `build_saved_queue` initially resolved at wall-clock time and a
   fixed-schedule test failed only outside 11:00–13:00 UTC; thread `now`
   through every live-resolution path so tests are time-independent.
+- **Any rebuild-on-change list must carry its disclosure state.** The set
+  builder re-rendered the station library on every checkbox change to update
+  counts, collapsing every open station (v1.1's SSE-rerender lesson in a new
+  spot). Persist open ids in a module-level set and restore them on rebuild.
+- **Stack secondary sticky rows below a variable-height chrome with a
+  measured CSS variable.** The pinned chrome's height changes with the
+  receiver panel, category chips, and presets; a ResizeObserver publishing
+  `--chrome-h` lets `position: sticky; top: var(--chrome-h)` work without
+  hard-coding heights.

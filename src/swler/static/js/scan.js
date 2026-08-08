@@ -24,6 +24,7 @@ let draftKind = "channels";
 let draftSetTags = new Set();
 let libraryQuery = "";
 let setQuery = "";
+const openLibraryStations = new Set();
 let draggedIndex = null;
 let renderedSets = null;
 let renderedStations = null;
@@ -322,7 +323,6 @@ function renderPresets() {
       textElement("span", "", `${presetSubtitle(set)} · ${set.dwell_seconds}s`),
     );
     tile.addEventListener("click", () => {
-      $("scan-launch").open = true;
       $("scan-source").value = String(set.id);
       $("scan-dwell").value = String(set.dwell_seconds);
       $("scan-loop").checked = set.loop;
@@ -498,6 +498,13 @@ function renderLibrary() {
   for (const station of store.stations.filter(stationMatchesLibrary)) {
     const details = document.createElement("details");
     details.className = "scan-library-station";
+    // Re-renders (checking a channel updates counts) must not collapse the
+    // stations the user is working in.
+    details.open = openLibraryStations.has(station.id);
+    details.addEventListener("toggle", () => {
+      if (details.open) openLibraryStations.add(station.id);
+      else openLibraryStations.delete(station.id);
+    });
     const summary = document.createElement("summary");
     const selectedCount = station.channels.filter((channel) =>
       draftChannelIds.includes(channel.id)
@@ -787,6 +794,10 @@ export function initScan() {
     button.addEventListener("click", () => control(button.dataset.scanAction));
   }
   $("scan-manage").addEventListener("click", openBuilder);
+  $("btn-manage-sets").addEventListener("click", () => {
+    window.location.hash = "listen";
+    openBuilder();
+  });
   $("scan-sets-back").addEventListener("click", closeBuilder);
   $("scan-set-new").addEventListener("click", newSet);
   $("scan-set-search").addEventListener("input", (event) => {
