@@ -932,6 +932,23 @@ python3.14 -m venv .venv
 .venv/bin/swler
 ```
 
+**Setup layering.** `setup.sh` (repo root) is the interactive operator
+wizard; `scripts/install.sh` is the unit installer it delegates to. Their
+contracts are deliberate inverses: install.sh never runs sudo, apt, pip,
+usermod, or loginctl and never enables a service; setup.sh may run exactly
+`sudo apt-get install` and `sudo usermod -a -G dialout`, and enable user
+services — each only after an individually confirmed prompt, with the manual
+command printed on decline and collected into a final deferred-items panel.
+setup.sh never renders or verifies units itself, creates
+`~/.config/swler/config.toml` only when absent, and edits only
+`radio_profile`/`audio_source` — by targeted line replacement validated
+through `scripts/_config_dump.py` afterward, with existing values changed
+only on explicit confirmation (never under `--yes`). Re-runs are idempotent:
+each step detects completed work and skips. The deploy sandbox gains a
+setup-specific policy assertion (`assert_setup_policy`): apt-get/usermod
+must arrive through sudo, user-scope commands must not, and declined runs
+must show no privileged calls at all.
+
 Uvicorn graceful shutdown is capped at five seconds so long-lived SSE
 connections cannot block a service restart indefinitely. Connected browsers
 reconnect after the replacement process starts. Shutdown stops the active scan

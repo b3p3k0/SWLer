@@ -74,10 +74,13 @@ def test_all_template_tokens_are_rendered_by_install():
         assert f"{token}" in install, f"install.sh does not render {token}"
 
 
-@pytest.mark.parametrize("script", ["install.sh", "uninstall.sh", "check.sh"])
+@pytest.mark.parametrize(
+    "script",
+    ["scripts/install.sh", "scripts/uninstall.sh", "scripts/check.sh", "setup.sh"],
+)
 def test_scripts_pass_bash_syntax_check(script):
     result = subprocess.run(
-        ["bash", "-n", str(REPO / "scripts" / script)],
+        ["bash", "-n", str(REPO / script)],
         capture_output=True, text=True,
     )
     assert result.returncode == 0, result.stderr

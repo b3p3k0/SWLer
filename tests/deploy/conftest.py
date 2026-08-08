@@ -70,12 +70,71 @@ exit 0
 
 _ID_STUB = """#!/bin/sh
 echo "id $*" >> "{log}"
+case "$*" in
+  -u) if [ "${{SWLER_STUB_ROOT:-}}" = "1" ]; then echo 0; else echo 1000; fi; exit 0 ;;
+esac
 if [ "${{SWLER_STUB_NO_DIALOUT:-}}" = "1" ]; then echo "user cdrom"; else echo "user cdrom dialout"; fi
 """
 
 _LOGINCTL_STUB = """#!/bin/sh
 echo "loginctl $*" >> "{log}"
-echo "Linger=no"
+if [ "${{SWLER_STUB_LINGER:-}}" = "yes" ]; then echo "Linger=yes"; else echo "Linger=no"; fi
+"""
+
+_SUDO_STUB = """#!/bin/sh
+echo "sudo $*" >> "{log}"
+exec "$@"
+"""
+
+_APT_GET_STUB = """#!/bin/sh
+echo "apt-get $*" >> "{log}"
+[ "${{SWLER_STUB_APT_FAIL:-}}" = "1" ] && exit 100
+exit 0
+"""
+
+_APT_CACHE_STUB = """#!/bin/sh
+echo "apt-cache $*" >> "{log}"
+exit 0
+"""
+
+_DPKG_STUB = """#!/bin/sh
+echo "dpkg $*" >> "{log}"
+if [ "$1" = "-s" ]; then
+  for pkg in ${{SWLER_STUB_MISSING_PKGS:-}}; do
+    [ "$2" = "$pkg" ] && exit 1
+  done
+  exit 0
+fi
+exit 0
+"""
+
+_PACTL_STUB = """#!/bin/sh
+echo "pactl $*" >> "{log}"
+case "$*" in
+  "list sources short")
+    [ "${{SWLER_STUB_NO_SOURCES:-}}" = "1" ] && exit 0
+    printf '1\\talsa_input.usb-Burr-Brown_USB_Audio_CODEC-00.analog-stereo\\tmodule\\ts16le\\tRUNNING\\n'
+    printf '2\\talsa_input.pci-0000_00_1f.3.analog-stereo\\tmodule\\ts16le\\tIDLE\\n'
+    printf '3\\talsa_output.pci-0000_00_1f.3.analog-stereo.monitor\\tmodule\\ts16le\\tIDLE\\n'
+    ;;
+esac
+exit 0
+"""
+
+_PYTHON314_STUB = """#!/bin/sh
+echo "python3.14 $*" >> "{log}"
+if [ "$1" = "-m" ] && [ "$2" = "venv" ]; then
+  mkdir -p "$3/bin"
+  cp "{venvtpl}/python" "$3/bin/python"
+  cp "{venvtpl}/pip" "$3/bin/pip"
+  cp "{venvtpl}/swler" "$3/bin/swler"
+fi
+exit 0
+"""
+
+_PIP_STUB = """#!/bin/sh
+echo "pip $*" >> "{log}"
+exit 0
 """
 
 _PLAIN_STUB = """#!/bin/sh
@@ -89,7 +148,8 @@ exit 0
 # systemd-analyze, curl, ...) can ever leak into a test.
 _REAL_TOOLS = (
     "bash", "cat", "cp", "mkdir", "chmod", "sed", "dirname", "tr", "grep",
-    "rm", "wc", "ls", "mktemp", "mv", "stat",
+    "rm", "wc", "ls", "mktemp", "mv", "stat", "awk", "find", "sort", "sleep",
+    "printf", "tput",
 )
 
 
@@ -118,7 +178,8 @@ class Sandbox:
         return f"{self.stubbin}:{self.realbin}"
 
     def run(self, script: str, *args: str, env: dict[str, str] | None = None,
-            home: Path | None = None) -> subprocess.CompletedProcess[str]:
+            home: Path | None = None,
+            input_text: str | None = None) -> subprocess.CompletedProcess[str]:
         run_env = {
             "HOME": str(home if home is not None else self.home),
             "PATH": self.path_env,
@@ -126,9 +187,13 @@ class Sandbox:
         }
         if env:
             run_env.update(env)
+        target = self.repo / "scripts" / script
+        if not target.exists():
+            target = self.repo / script  # repo-root scripts (setup.sh)
         return subprocess.run(
-            [str(self.realbin / "bash"), str(self.repo / "scripts" / script), *args],
+            [str(self.realbin / "bash"), str(target), *args],
             capture_output=True, text=True, env=run_env, timeout=30,
+            input=input_text,
         )
 
     def fingerprint(self) -> dict[str, str]:
@@ -156,10 +221,20 @@ def sandbox(tmp_path):
         shutil.copy(REPO / "scripts" / name, box.repo / "scripts" / name)
     shutil.copytree(REPO / "systemd", box.repo / "systemd")
     shutil.copy(REPO / "config.example.toml", box.repo / "config.example.toml")
+    shutil.copy(REPO / "setup.sh", box.repo / "setup.sh")
+    shutil.copy(REPO / "requirements.lock", box.repo / "requirements.lock")
     venv_bin = box.repo / ".venv" / "bin"
     venv_bin.mkdir(parents=True)
     _write_stub(venv_bin / "python", _PY_STUB.format(log=box.log))
     _write_stub(venv_bin / "swler", "#!/bin/sh\nexit 0\n")
+    _write_stub(venv_bin / "pip", _PIP_STUB.format(log=box.log))
+    # Template tree a `python3.14 -m venv` stub call copies into place, so the
+    # venv-creation path produces a working fake environment.
+    venv_tpl = box.root / "venvtpl"
+    venv_tpl.mkdir()
+    _write_stub(venv_tpl / "python", _PY_STUB.format(log=box.log))
+    _write_stub(venv_tpl / "swler", "#!/bin/sh\nexit 0\n")
+    _write_stub(venv_tpl / "pip", _PIP_STUB.format(log=box.log))
     box.home.mkdir()
     box.stubbin.mkdir()
     box.realbin.mkdir()
@@ -171,10 +246,19 @@ def sandbox(tmp_path):
     _write_stub(box.stubbin / "systemd-analyze", _ANALYZE_STUB.format(log=box.log))
     _write_stub(box.stubbin / "id", _ID_STUB.format(log=box.log))
     _write_stub(box.stubbin / "loginctl", _LOGINCTL_STUB.format(log=box.log))
-    for name in ("rigctld", "ffmpeg", "sqlite3", "pactl"):
+    for name in ("rigctld", "ffmpeg", "sqlite3", "usermod"):
         _write_stub(box.stubbin / name, _PLAIN_STUB.format(name=name, log=box.log))
+    _write_stub(box.stubbin / "pactl", _PACTL_STUB.format(log=box.log))
     _write_stub(box.stubbin / "ss", _SS_STUB.format(log=box.log))
     _write_stub(box.stubbin / "curl", _CURL_STUB.format(log=box.log))
+    _write_stub(box.stubbin / "sudo", _SUDO_STUB.format(log=box.log))
+    _write_stub(box.stubbin / "apt-get", _APT_GET_STUB.format(log=box.log))
+    _write_stub(box.stubbin / "apt-cache", _APT_CACHE_STUB.format(log=box.log))
+    _write_stub(box.stubbin / "dpkg", _DPKG_STUB.format(log=box.log))
+    _write_stub(
+        box.stubbin / "python3.14",
+        _PYTHON314_STUB.format(log=box.log, venvtpl=venv_tpl),
+    )
     # run() builds a minimal env (HOME/PATH/USER only), so XDG variables from
     # the developer's session can never leak into the sandboxed scripts.
     return box
@@ -191,3 +275,21 @@ def assert_no_forbidden_calls(box: Sandbox) -> None:
         assert not line.startswith("systemctl") or (
             " enable " not in f" {line} " and " start " not in f" {line} "
         ), f"service was enabled/started: {line}"
+
+
+def assert_setup_policy(box: Sandbox) -> None:
+    """setup.sh may elevate, but only in the sanctioned shapes: apt-get and
+    usermod always arrive through sudo (so the user saw and confirmed the
+    sudo line), while user-scope commands are never wrapped in sudo."""
+    log = box.calls()
+    lines = log.splitlines()
+    for line in lines:
+        if line.startswith(("apt-get ", "usermod ")):
+            assert f"sudo {line}" in log, f"privileged call not via sudo: {line}"
+        if line.startswith("sudo "):
+            rest = line.removeprefix("sudo ")
+            assert rest.startswith(("apt-get ", "usermod ")), (
+                f"sudo used for a user-scope command: {line}"
+            )
+        if line.startswith("pip "):
+            assert " install " in f" {line} ", f"unexpected pip call: {line}"

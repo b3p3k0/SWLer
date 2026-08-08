@@ -8,6 +8,9 @@
 - Pin scan setup and presets in the fixed chrome, expand receiver options in
   flow, keep the Stations header and set-builder queue visible while
   scrolling, and stop the station library collapsing while picking channels
+- Add ./setup.sh, a guided interactive installer that asks before every
+  privileged step, never overwrites existing configuration, and ends with
+  the standard health check; manual steps remain in the README
 - Expand the catalog to 379 channels: 17 international broadcasters, Russian
   military markers, Korea-focused oddities, WWVH, scheduled pirates, wider
   pirate watch lists, and music/religious/domestic stations

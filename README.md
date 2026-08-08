@@ -57,6 +57,27 @@ built-in HTTPS. Use it only on a trusted LAN or Tailscale network.
 
 ## Install
 
+### Guided setup (easiest)
+
+```bash
+git clone https://github.com/b3p3k0/SWLer.git
+cd SWLer
+./setup.sh
+```
+
+The wizard walks through everything below in plain language: system
+packages, the Python environment, finding your radio and its audio, and
+turning on the services. It asks before anything that needs sudo, never
+overwrites an existing configuration, skips whatever is already done when
+you re-run it, and finishes with the same health check as
+`scripts/check.sh`. `./setup.sh --yes` accepts every default without
+prompting (audio selection is skipped — set it later in the config).
+
+Prefer to see every command? The manual steps below do exactly what the
+wizard does.
+
+### Manual install
+
 ```bash
 git clone https://github.com/b3p3k0/SWLer.git
 cd SWLer
@@ -92,6 +113,9 @@ disconnected until a separate `rigctld` is running; the service setup below
 handles that.
 
 ## Run at boot
+
+`./setup.sh` offers every step in this section interactively. The manual
+commands follow.
 
 ### Included IC-7300 service
 

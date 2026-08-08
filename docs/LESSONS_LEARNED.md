@@ -375,3 +375,14 @@ Concise notes from finished work so later cards don't re-solve the same things.
   receiver panel, category chips, and presets; a ResizeObserver publishing
   `--chrome-h` lets `position: sticky; top: var(--chrome-h)` work without
   hard-coding heights.
+- **Layer a consenting wizard above a never-elevating installer.** setup.sh
+  runs sudo only per-confirmation and delegates all unit work to
+  install.sh, whose no-sudo contract stays untouched — two scripts, two
+  explicit inverse contracts, no duplicated logic. Declines print the
+  manual command and collect into a final deferred panel so nothing is
+  silently dropped.
+- **Test sudo flows with an exec-through stub.** A sandbox `sudo` stub that
+  logs and then `exec "$@"` makes `sudo apt-get …` flow into the apt-get
+  stub, so one calls.log shows both the elevation and the elevated command
+  — enabling the policy assertion "apt-get/usermod only ever via sudo,
+  user-scope commands never".
