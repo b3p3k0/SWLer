@@ -913,7 +913,8 @@ main {
 /* Station workspace */
 .stations-head h2 { margin-right: auto; }
 .stations-head .text-action { margin-left: 16px; }
-.stations-sticky {
+.stations-sticky,
+.listen-sticky {
   position: sticky;
   top: var(--chrome-h, 0px);
   z-index: 20;

@@ -65,6 +65,7 @@ def test_listen_page_shell(app_client):
     # Stations keeps its header, search, and category row pinned; sets are
     # reachable from there too.
     assert 'class="stations-sticky"' in body
+    assert 'class="listen-sticky"' in body
     assert 'id="btn-manage-sets"' in body
     assert 'id="scan-source"' in body
     assert 'id="scan-start"' in body

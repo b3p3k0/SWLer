@@ -199,6 +199,7 @@
   <section id="view-listen" class="view" aria-label="Listen">
     <div id="listen-main-view">
     <section class="directory" aria-labelledby="directory-title">
+      <div class="listen-sticky">
       <div class="section-head">
         <h2 id="directory-title">Listen</h2>
         <label class="search-field">
@@ -214,6 +215,7 @@
         {% for tag in category_tags %}
         <button class="chip" data-tag="{{ tag }}" aria-pressed="false">{{ tag }}</button>
         {% endfor %}
+      </div>
       </div>
       <section class="directory-section" aria-labelledby="onair-title">
         <h3 id="onair-title" class="directory-title">On air now</h3>
