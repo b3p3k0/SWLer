@@ -138,19 +138,19 @@
           aria-label="Automatic notch filter" disabled> ANF</label>
       </div>
   </details>
-  <section id="scan-run" class="scan-run" aria-label="Scan controls" hidden>
-    <div class="scan-run-summary">
+  <section id="scan-run" class="scan-run" aria-label="Scan controls">
+    <div id="scan-run-summary" class="scan-run-summary" hidden>
       <strong id="scan-phase">SCANNING</strong>
       <span id="scan-position">0 of 0</span>
       <span id="scan-current"></span>
       <span id="scan-next"></span>
     </div>
-    <div class="scan-progress" aria-hidden="true"><span id="scan-progress-fill"></span></div>
+    <div id="scan-progress" class="scan-progress" aria-hidden="true" hidden><span id="scan-progress-fill"></span></div>
     <div class="scan-run-actions" role="group" aria-label="Control scan">
-      <button type="button" class="secondary-action" data-scan-action="previous">◀ Previous</button>
-      <button type="button" id="scan-pause" class="secondary-action" data-scan-action="pause">Pause</button>
-      <button type="button" class="secondary-action" data-scan-action="next">Next ▶</button>
-      <button type="button" class="channel-tune" data-scan-action="stop">■ Stop scan</button>
+      <button type="button" class="secondary-action" data-scan-action="previous" disabled>◀ Previous</button>
+      <button type="button" id="scan-pause" class="secondary-action" data-scan-action="pause" disabled>Hold</button>
+      <button type="button" class="secondary-action" data-scan-action="next" disabled>Next ▶</button>
+      <button type="button" id="scan-toggle" class="primary-action" disabled>▶ Start scan</button>
     </div>
     <p id="scan-message" class="scan-message" role="status" aria-live="polite"></p>
   </section>
@@ -175,7 +175,6 @@
           </select>
         </label>
         <label class="check-label"><input id="scan-loop" type="checkbox" checked> Loop</label>
-        <button type="button" id="scan-start" class="primary-action">▶ Start scan</button>
         <button type="button" id="scan-manage" class="secondary-action">Manage sets</button>
       </div>
       <div id="scan-category-tags" class="filters scan-category-filters"

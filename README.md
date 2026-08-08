@@ -19,7 +19,7 @@ cloud service.
 - Tunes saved stations and streams the radio's USB receive audio
 - Groups a broadcaster's frequencies under one station
 - Shows broadcasts that are on air, up next, or worth watching
-- Scans known catalog channels in sequence with pause, step, dwell, and loop
+- Scans known catalog channels in sequence with hold, step, dwell, and loop
 - Scans whole categories on demand, such as Pirates or International
 - Saves reusable Scan Sets on the server
 - Discovers the safe receive features offered by the connected Hamlib backend
@@ -199,7 +199,7 @@ The Listen view is split into:
 
 **Quick Scan** auditions the current on-air results, with optional Watch
 frequencies. It steps through catalog entries rather than sweeping a band.
-Choose a 15, 30, 45, or 60 second dwell; pause on something interesting, step
+Choose a 15, 30, 45, or 60 second dwell; hold on something interesting, step
 back or forward, and resume when ready. **Category scan** picks one or more
 station categories instead — tap Pirates, Numbers, International, or a region
 such as Asia or Europe, and the queue is built from whatever those stations

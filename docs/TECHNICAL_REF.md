@@ -433,7 +433,8 @@ unconfirmed active replacement is 409; missing set is 404; invalid shape,
 dwell, tag, or passband is 422; disconnected radio is 503.
 
 **`POST /api/scan/control`** takes exactly one action:
-`{"action":"pause|resume|next|previous|stop"}`. Pause holds the current
+`{"action":"pause|resume|next|previous|stop"}`. Pause (shown as **Hold** in
+the UI) holds the current
 channel. Previous/Next tune the adjacent item and remain paused. Resume
 re-settles a user-held channel, or safely retunes after manual/external tuning
 or a radio error. Stop is idempotent and leaves receive audio and the current

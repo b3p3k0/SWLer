@@ -199,29 +199,39 @@ function runLabel(state) {
     tuning: "TUNING…",
     settling: "SETTLING…",
     dwelling: "SCANNING",
-    paused: "PAUSED",
+    paused: "ON HOLD",
     error: "ERROR",
   }[state] ?? state.toUpperCase();
+}
+
+function scanActive() {
+  return Boolean(store.scan && store.scan.state !== "idle");
 }
 
 function pauseMessage(scan) {
   return {
     user: "Held on this station",
-    manual_tune: "Paused by manual tuning",
-    external_tune: "Paused because the radio was tuned elsewhere",
-    radio_disconnected: "Radio disconnected — scan paused",
-    radio_error: "Radio error — scan paused",
-    readback_mismatch: "Radio read-back differed — scan paused",
-    no_listeners: "No listeners — scan paused",
+    manual_tune: "On hold — manual tuning took over",
+    external_tune: "On hold — the radio was tuned elsewhere",
+    radio_disconnected: "Radio disconnected — scan on hold",
+    radio_error: "Radio error — scan on hold",
+    readback_mismatch: "Radio read-back differed — scan on hold",
+    no_listeners: "No listeners — scan on hold",
   }[scan.pause_reason] ?? (scan.error || "");
 }
 
 function renderRun() {
   const scan = store.scan;
-  const panel = $("scan-run");
-  const active = scan && scan.state !== "idle";
-  panel.hidden = !active;
-  if (!active) return;
+  const active = scanActive();
+  $("scan-run-summary").hidden = !active;
+  $("scan-progress").hidden = !active;
+  for (const button of document.querySelectorAll("[data-scan-action]")) {
+    button.disabled = !active;
+  }
+  if (!active) {
+    $("scan-message").textContent = "";
+    return;
+  }
   $("scan-phase").textContent = runLabel(scan.state);
   $("scan-position").textContent = scan.index == null
     ? ""
@@ -239,7 +249,7 @@ function renderRun() {
     : "";
   const pause = $("scan-pause");
   const paused = scan.state === "paused";
-  pause.textContent = paused ? "▶ Resume" : "Pause";
+  pause.textContent = paused ? "▶ Resume" : "Hold";
   pause.dataset.scanAction = paused ? "resume" : "pause";
   updateProgress();
 }
@@ -297,7 +307,15 @@ function updateLaunch() {
     count === 1 ? "" : "s"
   }`;
   $("scan-launch-summary").textContent = summary;
-  $("scan-start").disabled = count === 0 || !store.radio?.connected;
+  const toggle = $("scan-toggle");
+  if (scanActive()) {
+    // While a run is live the button is always an available Stop.
+    toggle.textContent = "■ Stop scan";
+    toggle.disabled = false;
+  } else {
+    toggle.textContent = "▶ Start scan";
+    toggle.disabled = count === 0 || !store.radio?.connected;
+  }
   renderPresetSelection();
 }
 
@@ -327,7 +345,7 @@ function renderPresets() {
       $("scan-dwell").value = String(set.dwell_seconds);
       $("scan-loop").checked = set.loop;
       updateLaunch();
-      $("scan-start").focus();
+      $("scan-toggle").focus();
     });
     row.append(tile);
   }
@@ -783,13 +801,18 @@ export function initScan() {
     safeLocalSet(pref, String($("scan-include-watch").checked));
     updateLaunch();
   });
-  $("scan-start").addEventListener("click", () =>
+  $("scan-toggle").addEventListener("click", () => {
+    if (scanActive()) {
+      control("stop");
+      return;
+    }
     startScan(
       sourcePayload(),
       $("scan-dwell").value,
       $("scan-loop").checked,
       "scan-launch-status",
-    ));
+    );
+  });
   for (const button of document.querySelectorAll("[data-scan-action]")) {
     button.addEventListener("click", () => control(button.dataset.scanAction));
   }

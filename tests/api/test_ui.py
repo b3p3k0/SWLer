@@ -68,13 +68,15 @@ def test_listen_page_shell(app_client):
     assert 'class="listen-sticky"' in body
     assert 'id="btn-manage-sets"' in body
     assert 'id="scan-source"' in body
-    assert 'id="scan-start"' in body
+    assert 'id="scan-toggle"' in body
     assert 'id="scan-sets-view"' in body
     assert 'id="scan-set-list"' in body
     assert 'id="scan-library-list"' in body
     assert 'id="scan-queue-list"' in body
     assert 'data-scan-action="pause"' in body
-    assert 'data-scan-action="stop"' in body
+    # Stop lives in the combined start/stop toggle, not a separate button.
+    assert 'data-scan-action="stop"' not in body
+    assert ">Hold<" in body
     for control in (
         "filter-width",
         "rf-gain",
